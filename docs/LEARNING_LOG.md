@@ -17,3 +17,19 @@
   1. Refresh token reuse detection requires grouping sessions by a persistent `family` UUID and invalidating the entire family when a revoked token is presented.
   2. Mongoose `select: false` on `passwordHash` guarantees that sensitive credentials cannot accidentally leak into API JSON responses or application logs.
   3. Generic error messages on login and forgot-password protect against timing and account enumeration attacks.
+
+## Phase 2: Hospital Catalogue, Availability & Slot Engine (Backend)
+
+- **What was built:** A complete hospital catalogue system and on-the-fly slot generation engine:
+  1. `Department` and `Doctor` models with specialties, qualifications, experience, languages, and pricing.
+  2. `AvailabilityRule` and `Leave` models supporting per-day shift windows, break intervals, and full-day/partial-day doctor leaves.
+  3. Real-time slot generator (`SlotService`) that dynamically computes slots within a 30-day window, filters past slots and leaves, and caches computed maps in Redis (`doctor:slots:{doctorId}:{date}`) with a 30-second TTL.
+  4. Public search and filter APIs with ReDoS defense (`escapeRegex`) and pagination bounded to a maximum of 50 items.
+  5. `Package` model for curated health checkup packages.
+  6. Clinical directory (`Medicine`, `Interaction`) with search and an automated drug-drug interaction warning checker.
+  7. Comprehensive, idempotent catalogue seed script with 8 departments, 30 doctors, 10 packages, 40 medicines, 7 interaction pairs, and 38 local medical visual assets ported to `apps/web/public/seed-images`.
+- **Why this architecture:** Persisting millions of unbooked slot documents for every doctor 365 days a year creates massive database bloat and sync issues whenever doctor schedules or leaves change. Dynamically computing slots from shift rules combined with a 30-second Redis cache gives sub-millisecond response times with zero storage overhead.
+- **Key takeaways:**
+  1. Dates must strictly be resolved in Indian Standard Time (`Asia/Kolkata`, UTC+05:30) using UTC milliseconds offset math; converting dates using naive local browser/server timestamps causes off-by-one weekday calculation errors around midnight.
+  2. Unsanitized search inputs in MongoDB regex queries are vulnerable to catastrophic backtracking (ReDoS); escaping regex control characters before creating queries protects against CPU exhaustion.
+  3. Capping pagination query parameters gracefully with Zod `.transform((val) => Math.min(val, 50))` prevents resource exhaustion from unbounded client requests.

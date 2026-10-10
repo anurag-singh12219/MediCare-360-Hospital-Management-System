@@ -8,6 +8,10 @@ import { errorHandler } from "./common/middleware/errorHandler.js";
 import healthRoutes from "./modules/health/health.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import adminUserRoutes from "./modules/users/admin.routes.js";
+import departmentRoutes from "./modules/departments/department.routes.js";
+import doctorRoutes from "./modules/doctors/doctor.routes.js";
+import packageRoutes from "./modules/packages/package.routes.js";
+import clinicalRoutes from "./modules/clinical/clinical.routes.js";
 import { swaggerRouter } from "./config/swagger.js";
 import { AppError } from "./common/errors/AppError.js";
 
@@ -36,6 +40,10 @@ export function createApp(): Express {
   apiV1Router.use("/", healthRoutes);
   apiV1Router.use("/auth", authRoutes);
   apiV1Router.use("/admin/users", adminUserRoutes);
+  apiV1Router.use("/departments", departmentRoutes);
+  apiV1Router.use("/doctors", doctorRoutes);
+  apiV1Router.use("/packages", packageRoutes);
+  apiV1Router.use("/clinical", clinicalRoutes);
 
   // Mount API v1
   app.use("/api/v1", apiV1Router);

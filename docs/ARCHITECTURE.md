@@ -39,3 +39,12 @@ Every API domain module follows a strict 4-layer architecture:
 - **Session Family Reuse Detection**: Sessions belong to a `family` UUID. When a refresh token is rotated, the old token hash is retained with `revokedAt`. If an attacker replays a previously used token, all active sessions belonging to that `family` are revoked atomically and an alert audit log is dispatched.
 - **RBAC Service-Layer Enforcement**: Route-level guards (`requireRole`) filter requests, while service-layer ownership queries ensure that patient users can only ever access their own profile, appointments, and records.
 - **Audit Logging**: Asynchronous, non-blocking audit records capture all authentication attempts, privilege escalations, staff creations, and clinical access events without exposing secrets or passwords.
+
+## 6. Hospital Catalogue, Availability & Slot Engine Architecture
+
+- **Dynamic On-The-Fly Slot Generation**: Rather than storing millions of static empty slot documents in MongoDB, slots are computed dynamically for any requested date within a 30-day window from `AvailabilityRule` shifts.
+- **Leave & Break Filtering**: Approved full-day and partial-day doctor `Leave` periods and break intervals are subtracted from the availability timeline. Past time slots on the current day are automatically marked unavailable.
+- **Timezone Boundary Handling**: All weekday conversions and day ranges are calculated in Indian Standard Time (`Asia/Kolkata`, UTC+05:30) using `@medicare360/shared` to eliminate midnight UTC boundary bugs.
+- **Redis Multi-Tier Caching**: Computed slot maps are cached under `doctor:slots:{doctorId}:{date}` with a 30-second TTL for sub-millisecond read latency, with an in-memory fallback when Redis is offline. Cache keys are proactively invalidated on schedule or leave mutations.
+- **Bounded Queries & ReDoS Defense**: Text search inputs are strictly sanitized with `escapeRegex`, protecting the API from catastrophic regex backtracking. All catalogue endpoints enforce pagination limits clamped to a maximum of 50 items.
+- **Clinical Directory & Drug Interactions**: 40+ common medicines categorized across therapeutic classes with automated drug-drug interaction warning engine (`Interaction` model with severity flags).
