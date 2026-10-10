@@ -26,3 +26,6 @@ Thumbs.db
 .docker/
 docker-data/
 mongo-keyfile
+
+docs/
+legacy/
