@@ -1,0 +1,34 @@
+# MediCare 360 – System Architecture
+
+## 1. System Overview
+
+MediCare 360 is a full-stack Hospital Management System built on the MERN stack with strict TypeScript, pnpm workspaces, Redis, and Socket.IO.
+
+## 2. Monorepo Architecture
+
+```
+medicare360/
+├── apps/
+│   ├── api/          # Express backend (layered: route -> controller -> service -> repository)
+│   └── web/          # React 19 + Vite frontend (role-based portals)
+├── packages/
+│   └── shared/       # Shared Zod schemas, TypeScript types, enums, timezone utilities
+└── docs/             # Specs, ADRs, Learning log, Architecture documentation
+```
+
+## 3. Backend Layered Design
+
+Every API domain module follows a strict 4-layer architecture:
+
+1. **Routes**: Define HTTP paths, methods, and attach rate limiting & auth middleware.
+2. **Controllers (Thin)**: Parse inputs, trigger Zod validation, call services, and return standard `{ success, data, meta }` envelopes. Controllers never touch Mongoose models directly.
+3. **Services (Business Rules)**: Core domain logic (e.g., slot generation, state machine transitions, safety check calculations).
+4. **Repositories / Models (Data Access)**: Mongoose schemas, queries, and atomic database constraints.
+
+## 4. Key Architectural Patterns
+
+- **Conflict-Free Booking Engine**: Database-enforced partial unique index on `{ doctorId: 1, startAt: 1 }` for active appointment statuses (`HELD`, `BOOKED`, `CHECKED_IN`, `IN_CONSULT`).
+- **5-Minute Slot Holds**: Temporary reservations backed by BullMQ delayed expiry jobs.
+- **Replica Set MongoDB**: Mandatory single-node replica set (`rs0`) locally and in Docker to support multi-document ACID transactions.
+- **Live Queue & ETA**: Real-time Socket.IO events backed by a Redis adapter with rolling-average consultation wait-time calculations.
+- **Strict Timezone Handling**: All database instants stored in UTC `Date`; formatted and computed in Indian Standard Time (`Asia/Kolkata`, UTC+05:30) via `@medicare360/shared`.

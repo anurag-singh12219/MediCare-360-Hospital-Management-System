@@ -1,0 +1,107 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: medicare360-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - medicare-network
+
+  mongo-init:
+    image: mongo:7.0
+    container_name: medicare360-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - medicare-network
+    restart: "no"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        mongosh --host mongo:27017 --eval '
+          try {
+            rs.status();
+            console.log("Replica set already initialized.");
+          } catch (e) {
+            console.log("Initializing replica set rs0...");
+            rs.initiate({
+              _id: "rs0",
+              members: [{ _id: 0, host: "mongo:27017" }]
+            });
+            console.log("Replica set initialized.");
+          }
+        '
+
+  redis:
+    image: redis:7-alpine
+    container_name: medicare360-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - medicare-network
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: medicare360-api
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - LOG_LEVEL=info
+      - CORS_ORIGIN=http://localhost:5173,http://localhost:80
+      - MONGODB_URI=mongodb://mongo:27017/medicare360?replicaSet=rs0
+      - REDIS_URL=redis://redis:6379
+      - JWT_ACCESS_SECRET=docker_prod_jwt_access_secret_medicare360_32chars
+      - JWT_REFRESH_SECRET=docker_prod_jwt_refresh_secret_medicare360_32chars
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - medicare-network
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: medicare360-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+    networks:
+      - medicare-network
+
+networks:
+  medicare-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  redis-data:
