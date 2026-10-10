@@ -48,3 +48,15 @@ Every API domain module follows a strict 4-layer architecture:
 - **Redis Multi-Tier Caching**: Computed slot maps are cached under `doctor:slots:{doctorId}:{date}` with a 30-second TTL for sub-millisecond read latency, with an in-memory fallback when Redis is offline. Cache keys are proactively invalidated on schedule or leave mutations.
 - **Bounded Queries & ReDoS Defense**: Text search inputs are strictly sanitized with `escapeRegex`, protecting the API from catastrophic regex backtracking. All catalogue endpoints enforce pagination limits clamped to a maximum of 50 items.
 - **Clinical Directory & Drug Interactions**: 40+ common medicines categorized across therapeutic classes with automated drug-drug interaction warning engine (`Interaction` model with severity flags).
+
+## 7. Conflict-Free Booking Engine & Payment Infrastructure
+
+- **Partial Unique Index Guarantees**: Outpatient appointments use a MongoDB partial unique index on `{ doctorId: 1, startAt: 1 }` scoped to active statuses (`HELD`, `BOOKED`, `CHECKED_IN`, `IN_CONSULT`). This guarantees zero double-booking at the database engine level, rejecting concurrent race conditions with HTTP 409 Conflict.
+- **5-Minute Atomic Holds**: Pre-booking reserves a slot under status `HELD` with `holdExpiresAt = now + 5m`. A background `HoldExpiryService` periodically releases expired holds back into availability and triggers waitlist notifications.
+- **Deterministic State Machine**: Strict transitions govern the appointment lifecycle: `HELD -> BOOKED -> CHECKED_IN -> IN_CONSULT -> COMPLETED`, with terminal states `CANCELLED`, `NO_SHOW`, and `EXPIRED`. Invalid transitions throw HTTP 400 Bad Request.
+- **Idempotent Razorpay Webhooks**: Webhook payloads are verified via HMAC SHA256 signatures (`x-razorpay-signature`) against `RAZORPAY_WEBHOOK_SECRET`. Processed webhook IDs are tracked in a `ProcessedWebhook` collection to prevent duplicate captures or replay attacks.
+- **Automated Tiered Cancellation Policy**:
+  - `> 24 hours` prior to appointment: 100% refund.
+  - `2 - 24 hours` prior: 50% refund.
+  - `< 2 hours` prior or post-appointment: 0% refund.
+  Integrated with `PaymentGatewayService.refundPayment` to execute automated payment refunds.

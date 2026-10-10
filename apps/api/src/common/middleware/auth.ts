@@ -32,14 +32,15 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
 }
 
-export function requireRole(...allowedRoles: UserRole[]) {
+export function requireRole(...allowedRoles: (UserRole | UserRole[])[]) {
+  const flattened = allowedRoles.flat();
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       throw AppError.unauthorized("Authentication required");
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
-      throw AppError.forbidden(`Access restricted to roles: ${allowedRoles.join(", ")}`);
+    if (!flattened.includes(req.user.role)) {
+      throw AppError.forbidden(`Access restricted to roles: ${flattened.join(", ")}`);
     }
 
     next();

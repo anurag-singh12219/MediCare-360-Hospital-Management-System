@@ -12,6 +12,9 @@ import departmentRoutes from "./modules/departments/department.routes.js";
 import doctorRoutes from "./modules/doctors/doctor.routes.js";
 import packageRoutes from "./modules/packages/package.routes.js";
 import clinicalRoutes from "./modules/clinical/clinical.routes.js";
+import appointmentRoutes from "./modules/appointments/appointment.routes.js";
+import paymentRoutes from "./modules/payments/payment.routes.js";
+import waitlistRoutes from "./modules/waitlist/waitlist.routes.js";
 import { swaggerRouter } from "./config/swagger.js";
 import { AppError } from "./common/errors/AppError.js";
 
@@ -44,6 +47,9 @@ export function createApp(): Express {
   apiV1Router.use("/doctors", doctorRoutes);
   apiV1Router.use("/packages", packageRoutes);
   apiV1Router.use("/clinical", clinicalRoutes);
+  apiV1Router.use("/appointments", appointmentRoutes);
+  apiV1Router.use("/payments", paymentRoutes);
+  apiV1Router.use("/waitlist", waitlistRoutes);
 
   // Mount API v1
   app.use("/api/v1", apiV1Router);

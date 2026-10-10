@@ -21,6 +21,13 @@ export const EnvSchema = z.object({
     .string()
     .min(16, "JWT_REFRESH_SECRET must be at least 16 chars")
     .default("dev_refresh_secret_key_medicare360_replace_in_prod"),
+  RAZORPAY_KEY_ID: z.string().default("rzp_test_placeholder_key_id"),
+  RAZORPAY_KEY_SECRET: z.string().default("rzp_test_placeholder_key_secret"),
+  RAZORPAY_WEBHOOK_SECRET: z.string().default("rzp_test_webhook_secret"),
+  MOCK_PAYMENTS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((val) => val === "true"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

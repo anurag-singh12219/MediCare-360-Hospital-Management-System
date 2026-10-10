@@ -33,3 +33,19 @@
   1. Dates must strictly be resolved in Indian Standard Time (`Asia/Kolkata`, UTC+05:30) using UTC milliseconds offset math; converting dates using naive local browser/server timestamps causes off-by-one weekday calculation errors around midnight.
   2. Unsanitized search inputs in MongoDB regex queries are vulnerable to catastrophic backtracking (ReDoS); escaping regex control characters before creating queries protects against CPU exhaustion.
   3. Capping pagination query parameters gracefully with Zod `.transform((val) => Math.min(val, 50))` prevents resource exhaustion from unbounded client requests.
+
+## Phase 3: Appointments, Conflict-Free Booking Engine & Payments (Backend)
+
+- **What was built:** A high-concurrency outpatient booking and payment subsystem:
+  1. `Appointment`, `Payment`, `ProcessedWebhook`, and `Waitlist` Mongoose models.
+  2. MongoDB partial unique index on `{ doctorId: 1, startAt: 1 }` scoped to active statuses (`HELD`, `BOOKED`, `CHECKED_IN`, `IN_CONSULT`), guaranteeing zero double-booking under arbitrarily high concurrency.
+  3. 5-minute atomic slot hold flow with automated background expiration sweeper (`HoldExpiryService`) that releases abandoned holds and notifies waitlisted patients.
+  4. Receptionist walk-in booking endpoint with direct cash/card recording bypassing the online hold flow.
+  5. Strict state machine transitions (`HELD -> BOOKED -> CHECKED_IN -> IN_CONSULT -> COMPLETED`) rejecting illegal lifecycle skips.
+  6. Automated cancellation refund engine with tiered rules (>24h = 100%, 2-24h = 50%, <2h = 0%).
+  7. Payment integration with Razorpay orders, HMAC SHA256 signature verification, idempotent webhook processing with replay attack defense, and mock mode for testing environments.
+- **Why this architecture:** Naive "check availability then insert" patterns suffer from Time-Of-Check to Time-Of-Use (TOCTOU) race conditions in high-traffic hospital environments. Enforcing exclusivity through MongoDB's partial unique index delegates atomicity to the database storage engine itself, turning potential duplicate appointments into deterministic 409 Conflict responses.
+- **Key takeaways:**
+  1. MongoDB partial unique indexes automatically release constraint locks when documents transition to terminal states (`CANCELLED`, `EXPIRED`), allowing the same slot to be re-reserved immediately without losing historical audit logs.
+  2. In test suites, generating auth tokens directly via helper functions avoids CPU-heavy bcrypt hashing across dozens of setup cycles and prevents test timeouts.
+  3. Processing payment webhooks idempotently requires recording event IDs in an atomic transaction before executing business logic, protecting hospital revenue and balances against network retries.

@@ -1,9 +1,10 @@
 import { Doctor } from "../doctors/doctor.model.js";
 import { AvailabilityRule, IAvailabilityRule } from "./availabilityRule.model.js";
 import { Leave, ILeave } from "./leave.model.js";
+import { Appointment } from "../appointments/appointment.model.js";
 import { CacheService } from "../../config/redis.js";
 import { AppError } from "../../common/errors/AppError.js";
-import { getIstDayRangeUtc, Slot } from "@medicare360/shared";
+import { AppointmentStatus, getIstDayRangeUtc, Slot } from "@medicare360/shared";
 
 const IST_OFFSET_MS = 330 * 60 * 1000; // +05:30 in ms
 
@@ -82,10 +83,24 @@ export class SlotService {
       toDate: { $gte: startUtc },
     });
 
+    // 6. Fetch active appointments overlapping this day
+    const activeAppointments = await Appointment.find({
+      doctorId: doctor._id,
+      status: {
+        $in: [
+          AppointmentStatus.HELD,
+          AppointmentStatus.BOOKED,
+          AppointmentStatus.CHECKED_IN,
+          AppointmentStatus.IN_CONSULT,
+        ],
+      },
+      startAt: { $gte: startUtc, $lte: endUtc },
+    });
+
     const slotDurationMs = (doctor.slotDurationMin || 30) * 60 * 1000;
     const slots: Slot[] = [];
 
-    // 6. Generate slots from rules
+    // 7. Generate slots from rules
     for (const rule of rules) {
       const [startHStr, startMStr] = rule.startTime.split(":");
       const [endHStr, endMStr] = rule.endTime.split(":");
@@ -116,6 +131,18 @@ export class SlotService {
           );
 
           if (!isOnLeave) {
+            // Check if slot has an active confirmed or non-expired held appointment
+            const isSlotOccupied = activeAppointments.some((appt) => {
+              if (
+                appt.status === AppointmentStatus.HELD &&
+                appt.holdExpiresAt &&
+                appt.holdExpiresAt.getTime() < now
+              ) {
+                return false;
+              }
+              return appt.startAt.getTime() === currentSlotStartMs;
+            });
+
             // Compute display time in IST (HH:mm)
             const istSlotTime = new Date(currentSlotStartMs + IST_OFFSET_MS);
             const displayH = String(istSlotTime.getUTCHours()).padStart(2, "0");
@@ -127,7 +154,7 @@ export class SlotService {
               endAt: slotEndUtc.toISOString(),
               displayTimeIst: `${displayH}:${displayM}`,
               mode: rule.mode,
-              available: true,
+              available: !isSlotOccupied,
             });
           }
         }
