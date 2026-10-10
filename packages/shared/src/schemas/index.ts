@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { UserRole, AppointmentStatus, AppointmentType } from "../enums/index.js";
 
+export * from "./auth.schema.js";
+
 export const UserRoleSchema = z.nativeEnum(UserRole);
 export const AppointmentStatusSchema = z.nativeEnum(AppointmentStatus);
 export const AppointmentTypeSchema = z.nativeEnum(AppointmentType);

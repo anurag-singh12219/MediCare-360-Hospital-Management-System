@@ -3,4 +3,6 @@ packages:
   - "apps/*"
 
 allowBuilds:
+  "@scarf/scarf": true
   esbuild: true
+  mongodb-memory-server: true
