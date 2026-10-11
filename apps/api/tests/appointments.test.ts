@@ -23,6 +23,7 @@ describe("Phase 3: Appointments, Conflict-Free Booking Engine & Payments", () =>
 
   beforeAll(async () => {
     await setupTestDb();
+    await Appointment.syncIndexes();
   });
 
   afterAll(async () => {

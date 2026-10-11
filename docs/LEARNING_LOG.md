@@ -79,3 +79,19 @@
   1. Multi-tier safety engines should categorize warnings with actionable clinical severity (`CONTRAINDICATED`, `MAJOR`, `MODERATE`, `MINOR`) and require explicit audit-logged overrides rather than silently ignoring risks.
   2. To comply with privacy laws, public verification QR codes on medical documents must verify authenticity (doctor, institution, issuance timestamp) while strictly stripping patient identity and prescription contents from unauthenticated responses.
   3. Doctor access to medical records should never be granted globally; zero-trust relationship checking (past/present appointment or valid consent grant) must be enforced at the service level on every read.
+
+## Phase 6: Live OPD Queue, Real-Time Layer & Event-Driven Notifications (Backend)
+
+- **What was built:** A high-throughput, low-latency outpatient queue engine, WebSocket event layer, and notification subsystem:
+  1. `QueueTicket` model and `QueueService` generating collision-free, gap-free daily OPD tokens (`queue_${doctorId}_${date}`) via atomic Mongo counters, with complete state transitions (`WAITING`, `CALLED`, `IN_CONSULTATION`, `COMPLETED`, `SKIPPED`, `RECALLED`).
+  2. Dynamic rolling average calculation (`calculateEstimatedWaitTime`) using the last 20 completed consultations for the doctor to provide realistic waiting estimates.
+  3. Privacy-preserving public queue status endpoint (`GET /api/v1/queue/:appointmentId`) returning live queue metrics (current token, patients ahead, wait estimate) without leaking patient identity or PII.
+  4. Real-time Socket.IO server with JWT handshake authentication, role-based room segregation (`doctor:${doctorId}`, `patient:${patientId}`, `queue:${doctorId}:${date}`), and Redis adapter support for multi-instance scaling.
+  5. Typed in-process domain event bus (`AppEventBus`) dispatching appointments and queue lifecycle events.
+  6. Multi-channel notification engine (`NotificationService`) honoring patient preference flags for SMS, WhatsApp, and in-app alerts.
+  7. Automated appointment reminder scheduler (`ReminderScheduler`) with 24-hour and 1-hour pre-appointment sweeps, complete with automatic cleanup upon appointment cancellation or rescheduling.
+- **Why this architecture:** Morning OPD rushes produce burst concurrency where multiple patients and receptionists check in simultaneously. Decoupling queue state from synchronous HTTP polling via Socket.IO delivers sub-second sync across consultation consoles and waiting room monitors, while atomic counter increments prevent duplicate token chaos.
+- **Key takeaways:**
+  1. For concurrent daily sequences, atomic MongoDB `$inc` counters with `upsert: true` combined with compound unique indexes `{ doctorId: 1, date: 1, tokenNumber: 1 }` guarantee 100% gap-free uniqueness.
+  2. Socket.IO room architectures must separate doctor console rooms from patient-specific and public waiting room display rooms to guarantee zero cross-patient data exposure.
+  3. Ensure MongoDB indexes are explicitly synchronized via `syncIndexes()` during integration test initialization to avoid test races before indexes finish building asynchronously in the background.

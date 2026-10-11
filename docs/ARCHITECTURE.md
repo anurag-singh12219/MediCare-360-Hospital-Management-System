@@ -90,3 +90,20 @@ Every API domain module follows a strict 4-layer architecture:
   - Unified timeline aggregates appointments, encounters, prescriptions, and medical records in reverse chronological order.
   - Dual-gate doctor access control: Doctors can only inspect a patient's timeline if they have an active/historical appointment relationship OR a valid, unexpired, and unrevoked `Consent` grant.
   - Every timeline read and consent access writes an immutable audit record to `AuditLog`.
+
+## 10. Live OPD Queue, Real-Time Layer & Event-Driven Notifications
+
+- **Live OPD Queue Engine**:
+  - Atomic, collision-free token generation (`QueueService.checkIn`) using `CounterService.getNextSequence("queue_${doctorId}_${date}")` backed by compound unique index `{ doctorId: 1, date: 1, tokenNumber: 1 }`.
+  - State machine lifecycle: `WAITING` -> `CALLED` -> `IN_CONSULTATION` -> `COMPLETED` (with `SKIPPED` -> `RECALLED` branches).
+  - Dynamic rolling average wait time calculation using the last 20 completed consultations for the doctor on that day (`mean(finishedAt - startedAt)`), falling back to doctor slot duration.
+  - Privacy-preserving public queue status endpoint (`GET /api/v1/queue/:appointmentId`) returning wait estimates, current serving token, and queue position without exposing any patient PII (DPDP 2023 compliant).
+- **Socket.IO Real-Time Synchronization**:
+  - Authenticated handshake via JWT access tokens.
+  - Role-aware room partitioning (`doctor:${doctorId}`, `patient:${patientId}`, `queue:${doctorId}:${date}`) ensuring patients only receive their own updates while waiting room displays see anonymous queue numbers.
+  - Multi-instance ready with `@socket.io/redis-adapter` pub/sub dissemination in production environments.
+  - Broadcasts live events: `queue:token_called`, `queue:consultation_started`, `queue:consultation_finished`, `queue:patient_skipped`.
+- **Event-Driven Multi-Channel Notifications**:
+  - Strongly typed in-process domain event bus (`AppEventBus`) emitting appointments and queue events.
+  - Channel preferences engine (`NotificationPreference`) respecting user toggles for SMS, WhatsApp, and in-app notifications.
+  - Automated 24-hour and 1-hour appointment reminder scheduler (`ReminderScheduler`) with idempotent dispatch and automatic cancellation/cleanup on appointment cancellation or rescheduling.

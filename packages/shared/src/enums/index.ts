@@ -100,3 +100,29 @@ export const InteractionSeverity = {
   MINOR: "MINOR",
 } as const;
 export type InteractionSeverity = (typeof InteractionSeverity)[keyof typeof InteractionSeverity];
+
+export const NotificationChannel = {
+  IN_APP: "IN_APP",
+  EMAIL: "EMAIL",
+  SMS: "SMS",
+  WHATSAPP: "WHATSAPP",
+} as const;
+export type NotificationChannel = (typeof NotificationChannel)[keyof typeof NotificationChannel];
+
+export const NotificationTemplate = {
+  BOOKING_CONFIRMATION: "BOOKING_CONFIRMATION",
+  APPOINTMENT_REMINDER: "APPOINTMENT_REMINDER",
+  APPOINTMENT_CANCELLED: "APPOINTMENT_CANCELLED",
+  APPOINTMENT_RESCHEDULED: "APPOINTMENT_RESCHEDULED",
+  QUEUE_CALLED: "QUEUE_CALLED",
+  YOU_ARE_NEXT: "YOU_ARE_NEXT",
+  WAITLIST_PROMOTION: "WAITLIST_PROMOTION",
+} as const;
+export type NotificationTemplate = (typeof NotificationTemplate)[keyof typeof NotificationTemplate];
+
+export const NotificationStatus = {
+  PENDING: "PENDING",
+  SENT: "SENT",
+  FAILED: "FAILED",
+} as const;
+export type NotificationStatus = (typeof NotificationStatus)[keyof typeof NotificationStatus];
