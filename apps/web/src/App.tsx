@@ -1,77 +1,113 @@
 import React from "react";
-import { UserRole, AppointmentStatus } from "@medicare360/shared";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "./i18n/index.js";
+import { AuthProvider } from "./context/AuthContext.js";
+import { SocketProvider } from "./context/SocketContext.js";
+import { Navbar } from "./components/layout/Navbar.js";
+import { Footer } from "./components/layout/Footer.js";
+import { ErrorBoundary } from "./components/common/ErrorBoundary.js";
+import { ProtectedRoute } from "./components/common/ProtectedRoute.js";
 
-export function App(): React.JSX.Element {
+// Pages
+import { LandingPage } from "./pages/LandingPage.js";
+import { DoctorsPage } from "./pages/DoctorsPage.js";
+import { DoctorDetailPage } from "./pages/DoctorDetailPage.js";
+import { PackagesPage } from "./pages/PackagesPage.js";
+import { LoginPage } from "./pages/LoginPage.js";
+import { RegisterPage } from "./pages/RegisterPage.js";
+import { BookingPage } from "./pages/BookingPage.js";
+import { MyAppointmentsPage } from "./pages/portal/MyAppointmentsPage.js";
+import { LiveQueuePage } from "./pages/portal/LiveQueuePage.js";
+import { MedicalTimelinePage } from "./pages/portal/MedicalTimelinePage.js";
+import { ProfilePage } from "./pages/portal/ProfilePage.js";
+import { NotFoundPage } from "./pages/NotFoundPage.js";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+      staleTime: 60 * 1000,
+    },
+  },
+});
+
+export const App: React.FC = () => {
   return (
-    <div
-      style={{
-        maxWidth: 800,
-        margin: "40px auto",
-        padding: 24,
-        background: "#fff",
-        borderRadius: 12,
-        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-      }}
-    >
-      <header style={{ borderBottom: "1px solid #e2e8f0", paddingBottom: 16, marginBottom: 24 }}>
-        <h1 style={{ color: "#059669", fontSize: "1.75rem", fontWeight: 700 }}>MediCare 360</h1>
-        <p style={{ color: "#64748b", marginTop: 4 }}>
-          Full-Stack Hospital Management System (Phase 0 Bootstrap)
-        </p>
-      </header>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <SocketProvider>
+            <BrowserRouter>
+              <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+                <Navbar />
+                <main style={{ flex: 1 }}>
+                  <Routes>
+                    {/* Public Routes */}
+                    <Route path="/" element={<LandingPage />} />
+                    <Route path="/doctors" element={<DoctorsPage />} />
+                    <Route path="/doctors/:id" element={<DoctorDetailPage />} />
+                    <Route path="/packages" element={<PackagesPage />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/queue/:appointmentId" element={<LiveQueuePage />} />
 
-      <main>
-        <section style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: 8 }}>
-            Monorepo Verification
-          </h2>
-          <div
-            style={{
-              padding: 12,
-              background: "#ecfdf5",
-              border: "1px solid #a7f3d0",
-              borderRadius: 8,
-              color: "#065f46",
-            }}
-          >
-            ✓ Core shared package loaded successfully.
-          </div>
-        </section>
+                    {/* Patient Protected Routes */}
+                    <Route
+                      path="/book"
+                      element={
+                        <ProtectedRoute>
+                          <BookingPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/portal/appointments"
+                      element={
+                        <ProtectedRoute>
+                          <MyAppointmentsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/portal/queue"
+                      element={
+                        <ProtectedRoute>
+                          <LiveQueuePage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/portal/timeline"
+                      element={
+                        <ProtectedRoute>
+                          <MedicalTimelinePage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/portal/profile"
+                      element={
+                        <ProtectedRoute>
+                          <ProfilePage />
+                        </ProtectedRoute>
+                      }
+                    />
 
-        <section style={{ marginBottom: 20 }}>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-            Shared Roles:
-          </h3>
-          <ul style={{ display: "flex", gap: 8, listStyle: "none" }}>
-            {Object.values(UserRole).map((role) => (
-              <li
-                key={role}
-                style={{
-                  padding: "4px 10px",
-                  background: "#f1f5f9",
-                  borderRadius: 999,
-                  fontSize: "0.85rem",
-                  fontWeight: 500,
-                }}
-              >
-                {role}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section>
-          <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-            Appointment Status Count:
-          </h3>
-          <p style={{ color: "#475569" }}>
-            Tracking <strong>{Object.keys(AppointmentStatus).length}</strong> distinct lifecycle
-            states in strict state machine.
-          </p>
-        </section>
-      </main>
-    </div>
+                    {/* Fallback & 404 */}
+                    <Route path="/404" element={<NotFoundPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Routes>
+                </main>
+                <Footer />
+              </div>
+            </BrowserRouter>
+          </SocketProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
-}
+};
 
 export default App;

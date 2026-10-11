@@ -95,3 +95,19 @@
   1. For concurrent daily sequences, atomic MongoDB `$inc` counters with `upsert: true` combined with compound unique indexes `{ doctorId: 1, date: 1, tokenNumber: 1 }` guarantee 100% gap-free uniqueness.
   2. Socket.IO room architectures must separate doctor console rooms from patient-specific and public waiting room display rooms to guarantee zero cross-patient data exposure.
   3. Ensure MongoDB indexes are explicitly synchronized via `syncIndexes()` during integration test initialization to avoid test races before indexes finish building asynchronously in the background.
+
+## Phase 7: Web Foundation and the Patient Portal (Frontend)
+
+- **What was built:** A production-grade, accessible, responsive React 19 web application for patients, incorporating the emerald medical visual identity with state-of-the-art UX:
+  1. Centralized CSS design tokens in `apps/web/src/index.css` covering typography (Plus Jakarta Sans/Inter), responsive grid down to 360px, dark mode tokens (`.dark`), skeleton loaders, and glassmorphism headers.
+  2. Typed Axios client with automatic 401 refresh token queue: intercepts expired tokens, requests a new access token, and retries queued requests seamlessly without logging out the patient.
+  3. Bilingual support (`i18next`) in English and Hindi for primary patient journeys.
+  4. Landing page with hero banner, emergency ticker, department directory, featured doctors, health packages, and FAQ accordion.
+  5. Doctor search directory with debounced query filtering and live slot picker segregating morning and afternoon clinic sessions.
+  6. 4-step booking wizard with active 5-minute hold timer, graceful 409 conflict slot refresh, Razorpay test payment / pay-at-counter options, confetti celebration, and `.ics` calendar export.
+  7. Patient portal: My Appointments (upcoming/past, refund-aware cancellations), Live OPD Queue tracker with WebSocket event updates, and consent-gated medical timeline.
+- **Why this architecture:** Modern hospital patients expect frictionless digital scheduling, clear countdown timers during checkout, and real-time waiting visibility on mobile devices. Replacing ad-hoc styling with tokens guarantees design cohesion and accessibility, while Axios token queues eliminate abrupt session dropouts.
+- **Key takeaways:**
+  1. In Vite + React 19 setups with TypeScript `noUnusedLocals`, maintain strict types (`unknown` and explicit interfaces) rather than `any` to satisfy both Vite bundling and lint rules.
+  2. 401 response queues must track an `isRefreshing` lock and replay queued requests once the token exchange finishes.
+  3. Public assets from legacy sources can be ported into Vite's `public/` directory without altering the legacy source tree.

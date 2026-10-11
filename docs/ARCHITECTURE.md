@@ -107,3 +107,24 @@ Every API domain module follows a strict 4-layer architecture:
   - Strongly typed in-process domain event bus (`AppEventBus`) emitting appointments and queue events.
   - Channel preferences engine (`NotificationPreference`) respecting user toggles for SMS, WhatsApp, and in-app notifications.
   - Automated 24-hour and 1-hour appointment reminder scheduler (`ReminderScheduler`) with idempotent dispatch and automatic cancellation/cleanup on appointment cancellation or rescheduling.
+
+## 11. Web Foundation & Patient Portal Architecture
+
+- **React 19, TypeScript & Design Tokens**:
+  - Centralized design system in `apps/web/src/index.css` with semantic CSS variables for the medical emerald palette, dark mode theme tokens, WCAG AA contrast, and glassmorphism headers.
+  - Responsive layouts down to 360px mobile viewports.
+- **Client Networking & Automatic Token Refresh Queue**:
+  - Typed Axios client (`apiClient`) intercepting `401 Unauthorized` responses.
+  - Automatically acquires a new access token via `POST /api/v1/auth/refresh`, queuing parallel requests in flight to prevent simultaneous refresh collisions and session revocation.
+- **Conflict-Resilient Booking Wizard**:
+  - 4-step wizard: slot selection, patient review with 5-minute hold lock, payment (Razorpay online or counter walk-in), and booking confirmation.
+  - Empathetic handling of `409 Conflict` if a slot is taken during review, instantly refreshing slots without full-page reloads.
+  - Export of confirmed bookings as `.ics` calendar events.
+- **Live OPD Queue Client**:
+  - Authenticated Socket.IO integration subscribing to `queue:${doctorId}:${date}` rooms.
+  - Displays token number, current serving token, patients ahead, and rolling ETA in real time.
+- **Consent Sharing & Health Records**:
+  - Reverse-chronological timeline of encounters, vitals, prescriptions, and invoices.
+  - DPDP Act compliant consent manager allowing patients to generate time-limited doctor access codes and revoke them at will.
+- **Internationalization (i18n)**:
+  - English and Hindi translations for all primary patient flows.
