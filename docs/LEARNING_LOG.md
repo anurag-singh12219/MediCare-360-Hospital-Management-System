@@ -49,3 +49,18 @@
   1. MongoDB partial unique indexes automatically release constraint locks when documents transition to terminal states (`CANCELLED`, `EXPIRED`), allowing the same slot to be re-reserved immediately without losing historical audit logs.
   2. In test suites, generating auth tokens directly via helper functions avoids CPU-heavy bcrypt hashing across dozens of setup cycles and prevents test timeouts.
   3. Processing payment webhooks idempotently requires recording event IDs in an atomic transaction before executing business logic, protecting hospital revenue and balances against network retries.
+
+## Phase 4: Payments, Billing, Invoices & Sequential Counters (Backend)
+
+- **What was built:** A production-grade hospital billing, sequential invoicing, and payment reconciliation subsystem:
+  1. `Counter` and `Invoice` models with `CounterService` delivering atomic, gap-free, and collision-free invoice numbers (`INV-YYYY-XXXXX`).
+  2. Automated invoice generation on booking confirmation and receptionist walk-in checkout.
+  3. Server-side PDF receipt generator (`InvoicePdfService`) with custom hospital branding, itemized billing table, GST breakdown, and dynamic QR verification code.
+  4. Deterministic late-payment race resolution: safely restores cancelled holds when the slot is still unreserved, or immediately initiates an automated 100% gateway refund when the slot was rebooked by another patient.
+  5. Payment reconciliation service (`PaymentReconciliationService`) resolving stale pending transactions.
+  6. Public QR verification endpoint (`/api/v1/verify/invoice/:invoiceNumber`) returning authenticity confirmation without exposing patient PII.
+- **Why this architecture:** Statutory healthcare compliance mandates sequential, gap-free invoicing without duplicates. Relying on application-level counts or client-side PDF rendering causes concurrency gaps and vulnerability to tampering. Atomic `findOneAndUpdate` combined with streaming server-side PDF generation ensures complete financial and clinical auditing integrity.
+- **Key takeaways:**
+  1. Atomic MongoDB `$inc` operations with `upsert: true` provide instantaneous, thread-safe sequence numbers without external locking services.
+  2. Resolving late payment webhook arrivals requires a two-branch check against the partial unique index: reactivate if still unbooked, or automatically refund 100% to protect hospital trust.
+  3. Generating PDFs directly into memory streams via PDFKit avoids disk I/O bottlenecks and temporary file cleanup edge cases.

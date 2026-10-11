@@ -129,4 +129,12 @@ export class PaymentGatewayService {
       status: refund.status,
     };
   }
+
+  static async refundPayment(
+    paymentId: string,
+    amountInInr: number,
+    notes?: Record<string, string>
+  ): Promise<RazorpayRefundResult> {
+    return this.processRefund(paymentId, amountInInr, notes);
+  }
 }

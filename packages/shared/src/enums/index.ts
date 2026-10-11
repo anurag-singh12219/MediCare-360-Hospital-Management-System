@@ -77,3 +77,12 @@ export const TriageUrgency = {
   LOW: "LOW",
 } as const;
 export type TriageUrgency = (typeof TriageUrgency)[keyof typeof TriageUrgency];
+
+export const InvoiceStatus = {
+  DRAFT: "DRAFT",
+  ISSUED: "ISSUED",
+  PAID: "PAID",
+  CANCELLED: "CANCELLED",
+  REFUNDED: "REFUNDED",
+} as const;
+export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];

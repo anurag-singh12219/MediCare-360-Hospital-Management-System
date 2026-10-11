@@ -8,6 +8,7 @@ import { Waitlist } from "../waitlist/waitlist.model.js";
 import { SlotService } from "../availability/slot.service.js";
 import { PaymentGatewayService } from "../../config/razorpay.js";
 import { AppError } from "../../common/errors/AppError.js";
+import { InvoiceService } from "../invoices/invoice.service.js";
 import {
   AppointmentStatus,
   AppointmentSource,
@@ -155,7 +156,7 @@ export class AppointmentService {
     }
 
     // Record or update Payment
-    await Payment.create({
+    const payment = await Payment.create({
       appointmentId: appointment._id,
       patientId: appointment.patientId,
       amount: feeInInr,
@@ -171,6 +172,11 @@ export class AppointmentService {
     appointment.status = AppointmentStatus.BOOKED;
     appointment.holdExpiresAt = null;
     await appointment.save();
+
+    await InvoiceService.createInvoiceForAppointment(
+      appointment._id.toString(),
+      payment._id.toString()
+    );
 
     await SlotService.invalidateDoctorSlots(appointment.doctorId.toString());
 
@@ -213,7 +219,7 @@ export class AppointmentService {
       });
 
       // Record cash or UPI payment
-      await Payment.create({
+      const payment = await Payment.create({
         appointmentId: appointment._id,
         patientId: patient._id,
         amount: input.amountPaid,
@@ -223,6 +229,11 @@ export class AppointmentService {
         status: PaymentStatus.COMPLETED,
         metadata: { method: input.paymentMethod, collectedBy: staffUserId },
       });
+
+      await InvoiceService.createInvoiceForAppointment(
+        appointment._id.toString(),
+        payment._id.toString()
+      );
 
       await SlotService.invalidateDoctorSlots(doctor._id.toString());
 

@@ -59,4 +59,14 @@ Every API domain module follows a strict 4-layer architecture:
   - `> 24 hours` prior to appointment: 100% refund.
   - `2 - 24 hours` prior: 50% refund.
   - `< 2 hours` prior or post-appointment: 0% refund.
-  Integrated with `PaymentGatewayService.refundPayment` to execute automated payment refunds.
+    Integrated with `PaymentGatewayService.refundPayment` to execute automated payment refunds.
+
+## 8. Billing, Invoices & Sequential Counter Architecture
+
+- **Atomic Gap-Free Sequential Numbering**: Using MongoDB atomic `findOneAndUpdate({ _id: key }, { $inc: { seq: 1 } }, { upsert: true, new: true })` on a dedicated `Counter` collection guarantees strict, gap-free uniqueness (`INV-YYYY-XXXXX`) even under parallel high-concurrency requests.
+- **Automated Invoice Generation**: When an appointment is confirmed online or walk-in, an `Invoice` is atomically generated with line items (consultation fee, packages), subtotal, GST/tax calculations, and linked to the `Payment` ledger.
+- **Late Payment Race Resolution**: When payment captures for an appointment whose hold expired:
+  - If the slot is still unreserved: reactivates appointment to `BOOKED` and issues invoice.
+  - If the slot was already re-booked by another patient: immediately triggers 100% gateway refund, transitioning payment to `REFUNDED` with audit note.
+- **Server-Side PDF Streaming**: `InvoicePdfService` leverages PDFKit and QRCode to stream verifiable medical receipts in-memory without filesystem writes.
+- **Ownership Access Control**: Strict role and patient ID verification prevents unauthorized users from inspecting or downloading other patients' bills.

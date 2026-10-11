@@ -4,6 +4,8 @@ import { Doctor } from "../doctors/doctor.model.js";
 import { Package } from "../packages/package.model.js";
 import { PaymentGatewayService } from "../../config/razorpay.js";
 import { AppointmentService } from "../appointments/appointment.service.js";
+import { InvoiceService } from "../invoices/invoice.service.js";
+import { PaymentReconciliationService } from "./payment.reconcile.service.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { env } from "../../config/env.js";
 import {
@@ -123,10 +125,56 @@ export class PaymentService {
 
           if (payment.appointmentId) {
             const appt = await Appointment.findById(payment.appointmentId);
-            if (appt && appt.status === AppointmentStatus.HELD) {
-              appt.status = AppointmentStatus.BOOKED;
-              appt.holdExpiresAt = null;
-              await appt.save();
+            if (appt) {
+              if (appt.status === AppointmentStatus.HELD) {
+                appt.status = AppointmentStatus.BOOKED;
+                appt.holdExpiresAt = null;
+                await appt.save();
+                await InvoiceService.createInvoiceForAppointment(
+                  appt._id.toString(),
+                  payment._id.toString()
+                );
+              } else if (appt.status === AppointmentStatus.CANCELLED) {
+                // RACE CONDITION RESOLUTION:
+                // Payment was captured late after hold expired/cancelled.
+                // Check if slot was re-booked by another patient
+                const conflict = await Appointment.findOne({
+                  _id: { $ne: appt._id },
+                  doctorId: appt.doctorId,
+                  startAt: appt.startAt,
+                  status: {
+                    $in: [
+                      AppointmentStatus.HELD,
+                      AppointmentStatus.BOOKED,
+                      AppointmentStatus.CHECKED_IN,
+                      AppointmentStatus.IN_CONSULT,
+                    ],
+                  },
+                });
+
+                if (conflict) {
+                  // Slot was already taken! Automatically issue 100% refund
+                  const amountToRefund = payment.amount;
+                  await PaymentGatewayService.refundPayment(pEntity.id, amountToRefund);
+                  payment.status = PaymentStatus.REFUNDED;
+                  payment.metadata = {
+                    raceResolved: "AUTOMATIC_REFUND_SLOT_TAKEN",
+                    note: "Slot hold expired and was re-booked before payment captured",
+                  };
+                  await payment.save();
+                } else {
+                  // Slot is still free! Re-activate appointment to BOOKED
+                  appt.status = AppointmentStatus.BOOKED;
+                  appt.holdExpiresAt = null;
+                  appt.cancellationReason = null;
+                  appt.cancelledAt = null;
+                  await appt.save();
+                  await InvoiceService.createInvoiceForAppointment(
+                    appt._id.toString(),
+                    payment._id.toString()
+                  );
+                }
+              }
             }
           }
         }
@@ -161,5 +209,12 @@ export class PaymentService {
     });
 
     return { received: true };
+  }
+
+  /**
+   * Reconciles stale pending transactions
+   */
+  static async reconcileStalePayments() {
+    return PaymentReconciliationService.reconcileStalePayments();
   }
 }

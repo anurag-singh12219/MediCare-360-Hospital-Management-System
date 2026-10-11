@@ -1,8 +1,12 @@
 import { Router } from "express";
 import { PaymentController } from "./payment.controller.js";
-import { requireAuth } from "../../common/middleware/auth.js";
+import { requireAuth, requireRole } from "../../common/middleware/auth.js";
 import { validate } from "../../common/middleware/validate.js";
-import { CreatePaymentOrderInputSchema, VerifyPaymentInputSchema } from "@medicare360/shared";
+import {
+  CreatePaymentOrderInputSchema,
+  VerifyPaymentInputSchema,
+  UserRole,
+} from "@medicare360/shared";
 
 const router: Router = Router();
 
@@ -21,6 +25,8 @@ router.post(
 );
 
 router.post("/webhook", PaymentController.handleWebhook);
+
+router.post("/reconcile", requireAuth, requireRole(UserRole.ADMIN), PaymentController.reconcile);
 
 router.get("/history", requireAuth, PaymentController.getPaymentHistory);
 

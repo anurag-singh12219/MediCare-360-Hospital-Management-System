@@ -28,6 +28,7 @@ In hospital outpatient scheduling, race conditions and inconsistent payment stat
 ### 1. MongoDB Partial Unique Index as the Ultimate Source of Truth
 
 To guarantee conflict-free reservations across distributed worker instances without fragile distributed distributed locks:
+
 - We created a MongoDB partial unique index on the `Appointment` collection:
   ```typescript
   AppointmentSchema.index(
@@ -35,8 +36,8 @@ To guarantee conflict-free reservations across distributed worker instances with
     {
       unique: true,
       partialFilterExpression: {
-        status: { $in: ['HELD', 'BOOKED', 'CHECKED_IN', 'IN_CONSULT'] }
-      }
+        status: { $in: ["HELD", "BOOKED", "CHECKED_IN", "IN_CONSULT"] },
+      },
     }
   );
   ```
@@ -60,10 +61,10 @@ To guarantee conflict-free reservations across distributed worker instances with
 - `AppointmentService` enforces a strict valid transition matrix:
   ```typescript
   const VALID_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
-    HELD: ['BOOKED', 'EXPIRED', 'CANCELLED'],
-    BOOKED: ['CHECKED_IN', 'CANCELLED', 'NO_SHOW'],
-    CHECKED_IN: ['IN_CONSULT', 'CANCELLED', 'NO_SHOW'],
-    IN_CONSULT: ['COMPLETED', 'CANCELLED'],
+    HELD: ["BOOKED", "EXPIRED", "CANCELLED"],
+    BOOKED: ["CHECKED_IN", "CANCELLED", "NO_SHOW"],
+    CHECKED_IN: ["IN_CONSULT", "CANCELLED", "NO_SHOW"],
+    IN_CONSULT: ["COMPLETED", "CANCELLED"],
     COMPLETED: [],
     CANCELLED: [],
     NO_SHOW: [],
