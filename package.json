@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "seed:large": "pnpm --filter @medicare360/api seed:large",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky || true"

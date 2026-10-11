@@ -171,3 +171,27 @@ Every API domain module follows a strict 4-layer architecture:
 
 - **Strict Role-Based Access Control (RBAC)**:
   - Route and API enforcement ensuring receptionists cannot view audit logs or start encounters, patients cannot trigger staff check-in, and doctors cannot alter administrative user privileges.
+
+## 13. Analytics Aggregation and AI Triage Architecture (Phase 9)
+
+- **MongoDB Aggregation Pipelines & Executive Dashboards**:
+  - Implemented in `apps/api/src/modules/analytics/analytics.service.ts` with date range filters (`today`, `7d`, `30d`, `90d`, `custom`) and multi-criteria facet pipelines.
+  - **Revenue Trends**: Daily aggregates with GST breakout and department revenue contributions.
+  - **Appointment Outcomes**: Distribution of statuses (`COMPLETED`, `CANCELLED`, `NO_SHOW`, `BOOKED`).
+  - **OPD Peak-Hour Heatmap**: 7-day (Sunday–Saturday) × 24-hour matrix identifying bottleneck hours.
+  - **Doctor Utilisation Rate**: % booked slot capacity calculated against doctors' weekly availability definitions.
+  - **Queue Bottleneck Analysis**: Average wait time and consultation duration aggregated from `QueueTicket` timestamps (`calledAt - createdAt`, `finishedAt - calledAt`).
+  - **Transparent Heuristic No-Show Prediction**:
+    - Explainable risk score (0–100) combining past no-show ratio (40%), lead time (25%), payment status (20%), and time-of-day slot risk (15%).
+    - Proactive "Call Patient" action directly within the admin dashboard.
+  - **RFC 4180 CSV Data Export**: Streaming endpoints for appointment records and revenue trend data.
+  - **High-Volume Benchmark (`pnpm seed:large`)**: 50,000 appointment batch seeder with MongoDB `explain("executionStats")` reporting sub-second response times on index-covered scans.
+
+- **AI Medical Triage Module & Red-Flag Emergency Bypass**:
+  - **Deterministic Safety Gate**: 38 regex patterns covering acute cardiac, stroke (FAST), respiratory distress, hemorrhage, anaphylaxis, and poisoning across English and Hinglish.
+  - **Strict LLM Bypass**: Life-threatening symptoms immediately bypass LLM inference, returning emergency hotlines (`108`, `112`) and immediate first-aid guidance.
+  - **TriageProvider Interface**:
+    - `MockTriageProvider`: Deterministic keyword router for offline development and CI environments.
+    - `GeminiTriageProvider`: REST client connecting to Google Gemini 1.5 Flash using structured JSON generation.
+  - **DPDP Act 2023 Compliance**: Zero persistence of raw patient symptom text in any database or audit log.
+  - **Patient AI Triage Interface (`/triage`)**: Multi-lingual conversational intake wizard with symptom presets, high-contrast emergency takeover alerts, and direct specialist booking routing to `/doctors?department=[slug]`.

@@ -25,6 +25,7 @@ import { DoctorWorkspacePage } from "./pages/portal/DoctorWorkspacePage.js";
 import { ReceptionDeskPage } from "./pages/portal/ReceptionDeskPage.js";
 import { AdminDashboardPage } from "./pages/portal/AdminDashboardPage.js";
 import { LobbyDisplayPage } from "./pages/LobbyDisplayPage.js";
+import { TriagePage } from "./pages/TriagePage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 
 const queryClient = new QueryClient({
@@ -53,6 +54,7 @@ const AppLayout: React.FC = () => {
           <Route path="/packages" element={<PackagesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/triage" element={<TriagePage />} />
           <Route path="/queue/:appointmentId" element={<LiveQueuePage />} />
 
           {/* Big-Screen Lobby Presentation Routes */}

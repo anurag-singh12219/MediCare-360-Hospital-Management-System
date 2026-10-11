@@ -23,6 +23,8 @@ import notificationRoutes from "./modules/notifications/notification.routes.js";
 import auditRoutes from "./modules/audit/audit.routes.js";
 import bedRoutes from "./modules/beds/bed.routes.js";
 import settingsRoutes from "./modules/settings/settings.routes.js";
+import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
+import { triageRouter } from "./modules/triage/triage.routes.js";
 import { swaggerRouter } from "./config/swagger.js";
 import { AppError } from "./common/errors/AppError.js";
 
@@ -64,6 +66,8 @@ export function createApp(): Express {
   apiV1Router.use("/audit", auditRoutes);
   apiV1Router.use("/beds", bedRoutes);
   apiV1Router.use("/settings", settingsRoutes);
+  apiV1Router.use("/analytics", analyticsRouter);
+  apiV1Router.use("/triage", triageRouter);
   apiV1Router.get("/verify/invoice/:invoiceNumber", InvoiceController.verifyInvoice);
   apiV1Router.get("/verify/prescription/:hash", ClinicalController.verifyPrescription);
 

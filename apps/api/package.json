@@ -10,6 +10,7 @@
     "start": "node dist/server.js",
     "seed": "tsx src/scripts/seedCatalogue.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
+    "seed:large": "tsx src/scripts/seedLargeAnalytics.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

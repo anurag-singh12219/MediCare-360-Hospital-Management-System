@@ -125,3 +125,28 @@
   1. Testing UI components that render asynchronously with mock network clients requires defensive array handling (e.g. `Array.isArray(res.data.data) ? res.data.data : []`) to prevent transient `TypeError: filter is not a function` during test renders.
   2. Big-screen TV displays need dedicated layouts without standard navigation bars to avoid accidental navigation in waiting hall kiosk hardware.
   3. Immutable audit logs must capture both previous and next states (`diff`) alongside IP and user-agent for forensic compliance under India's DPDP Act.
+
+### Phase 9: Analytics Dashboard & Aggregation Engine, and Clinical AI Triage
+
+- **What was built:** An enterprise hospital business intelligence dashboard and a clinically safe, privacy-compliant AI triage engine:
+  1. **Hospital Analytics Aggregation Engine (`/api/v1/analytics`)**:
+     - MongoDB aggregation pipelines with `$facet` and date bucketing providing: 30-day revenue trends by day and department, appointment status breakdown (`COMPLETED`, `CANCELLED`, `NO_SHOW`), 7×24 peak-hour OPD heatmap, doctor clinical utilisation rates (% of booked capacity), and average patient wait / consultation durations.
+     - Transparent heuristic No-Show risk score combining historical visit ratios (40%), booking lead time (25%), payment status (20%), and appointment time-of-day (15%) with explainable risk factors.
+     - RFC 4180 CSV export streaming for appointment records and revenue history.
+  2. **High-Volume Benchmark (`pnpm seed:large`)**:
+     - Batch generation script seeding 50,000 realistic appointments, invoices, and queue tickets in batches of 2,500 docs.
+     - MongoDB `explain("executionStats")` verification validating index coverage (`IXSCAN`) and sub-second execution on large datasets.
+  3. **Clinically Safe AI Medical Triage Engine (`/api/v1/triage/assess`)**:
+     - 38 multi-lingual regex red-flag patterns covering acute cardiac, stroke (FAST protocol), respiratory distress, severe hemorrhage, anaphylaxis, and poisoning across English and Hinglish.
+     - **Deterministic Safety Gate**: Life-threatening symptoms immediately trigger red-flag emergency responses (`urgency: EMERGENCY`), returning hotlines (`108`, `112`) and **strictly bypassing any LLM provider**.
+     - Pluggable `TriageProvider` architecture (`GeminiTriageProvider` via Google Gemini 1.5 Flash REST client, and deterministic `MockTriageProvider`).
+     - **Privacy Guardrail (DPDP Act 2023)**: Zero persistence of raw patient symptom text in any database collection or audit log.
+     - IP rate limiting via `triageRateLimiter` (10 requests per 15 minutes).
+  4. **Admin Visual Dashboard Tab & Patient Triage Page**:
+     - Dedicated "Analytics & KPIs" tab in `AdminDashboardPage.tsx` built with Recharts (`AreaChart`, `PieChart`, `BarChart`, 7×13 heatmap matrix, at-risk table with "Call Patient" action, and CSV export buttons).
+     - Conversational patient AI triage wizard (`/triage`) with clinical safety notice, symptom presets, red emergency takeover alert, and direct specialist booking button routing to `/doctors?department=[slug]`.
+- **Why this architecture:** Hospitals require deep visual intelligence to balance doctor schedules and prevent OPD bottlenecks without degrading database performance. Simultaneously, patient triage must prioritize clinical safety above all else: acute emergencies cannot rely on generative model latency or hallucination, and patient medical privacy must be strictly preserved under DPDP regulations.
+- **Key takeaways:**
+  1. Life-critical systems must employ deterministic rule-based safety gates before dispatching to generative LLM providers. In our test suite, vitest spies verify that the LLM provider is invoked 0 times when emergency red-flag symptoms are presented.
+  2. Compound indexes (`{ status: 1, startAt: 1, doctorId: 1 }`, `{ patientId: 1, status: 1 }`, `{ startAt: 1, status: 1 }`) are essential to ensure MongoDB pipelines execute as index-covered scans even across 50,000+ historical records.
+  3. No-show scoring must be transparent and explainable heuristic logic rather than black-box claims to preserve clinical trust and administrative accountability.

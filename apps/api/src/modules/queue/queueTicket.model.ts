@@ -82,6 +82,8 @@ const QueueTicketSchema = new Schema<IQueueTicket>(
 
 QueueTicketSchema.index({ doctorId: 1, date: 1, tokenNumber: 1 }, { unique: true });
 QueueTicketSchema.index({ doctorId: 1, date: 1, status: 1, tokenNumber: 1 });
+QueueTicketSchema.index({ status: 1, createdAt: 1, doctorId: 1 });
+QueueTicketSchema.index({ status: 1, calledAt: 1, finishedAt: 1 });
 
 export const QueueTicket: Model<IQueueTicket> = mongoose.model<IQueueTicket>(
   "QueueTicket",

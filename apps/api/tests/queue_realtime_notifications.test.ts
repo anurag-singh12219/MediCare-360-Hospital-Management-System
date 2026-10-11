@@ -155,7 +155,9 @@ describe("Phase 6: Live Queue, Real-Time Layer & Event-Driven Notifications", ()
       // Create 20 distinct appointments for this doctor today
       const appointments = await Promise.all(
         Array.from({ length: 20 }).map(async (_, idx) => {
-          const start = new Date(Date.now() + (idx + 1) * 900000);
+          const baseDate = new Date();
+          baseDate.setUTCHours(12, 0, 0, 0);
+          const start = new Date(baseDate.getTime() + (idx + 1) * 60000);
           return Appointment.create({
             patientId: patient._id,
             doctorId: doctor._id,

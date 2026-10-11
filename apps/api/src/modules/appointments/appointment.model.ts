@@ -137,6 +137,11 @@ AppointmentSchema.index(
   }
 );
 
+// Compound indexes for analytics aggregation pipelines and no-show heuristic queries
+AppointmentSchema.index({ status: 1, startAt: 1, doctorId: 1 });
+AppointmentSchema.index({ patientId: 1, status: 1 });
+AppointmentSchema.index({ startAt: 1, status: 1 });
+
 export const Appointment: Model<IAppointment> = mongoose.model<IAppointment>(
   "Appointment",
   AppointmentSchema

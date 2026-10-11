@@ -28,6 +28,7 @@ export const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((val) => val === "true"),
+  GEMINI_API_KEY: z.string().default(""),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

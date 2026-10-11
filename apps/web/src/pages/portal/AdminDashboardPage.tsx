@@ -11,7 +11,9 @@ import {
   XCircle,
   RefreshCw,
   Eye,
+  BarChart3,
 } from "lucide-react";
+import { AnalyticsDashboardTab } from "../../components/admin/AnalyticsDashboardTab.js";
 
 interface StaffUser {
   _id: string;
@@ -57,7 +59,9 @@ interface SystemSettingsData {
 }
 
 export const AdminDashboardPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"STAFF" | "BEDS" | "AUDIT" | "SETTINGS">("STAFF");
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "STAFF" | "BEDS" | "AUDIT" | "SETTINGS">(
+    "STAFF"
+  );
 
   // Staff State
   const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
@@ -318,6 +322,14 @@ export const AdminDashboardPage: React.FC = () => {
             }}
           >
             <button
+              onClick={() => setActiveTab("ANALYTICS")}
+              className={`btn ${activeTab === "ANALYTICS" ? "btn-primary" : "btn-secondary"}`}
+              style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
+            >
+              <BarChart3 size={16} />
+              <span>Analytics & KPIs</span>
+            </button>
+            <button
               onClick={() => setActiveTab("STAFF")}
               className={`btn ${activeTab === "STAFF" ? "btn-primary" : "btn-secondary"}`}
               style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
@@ -351,6 +363,11 @@ export const AdminDashboardPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* --------------------------------------------------------------- */}
+        {/* TAB 0: ADVANCED CLINICAL & REVENUE ANALYTICS */}
+        {/* --------------------------------------------------------------- */}
+        {activeTab === "ANALYTICS" && <AnalyticsDashboardTab />}
 
         {/* --------------------------------------------------------------- */}
         {/* TAB 1: STAFF & USER MANAGEMENT */}

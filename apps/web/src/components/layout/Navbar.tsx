@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Users,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.js";
 
@@ -197,6 +198,33 @@ export const Navbar: React.FC = () => {
             >
               <ShieldCheck size={18} />
               <span>{t("nav.packages")}</span>
+            </Link>
+            <Link
+              to="/triage"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.35rem",
+                fontWeight: 600,
+                fontSize: "0.9375rem",
+                color: isActive("/triage") ? "var(--primary-600)" : "var(--text-secondary)",
+              }}
+            >
+              <Sparkles size={18} color="#059669" />
+              <span>AI Triage</span>
+              <span
+                style={{
+                  fontSize: "0.65rem",
+                  fontWeight: 800,
+                  padding: "0.15rem 0.4rem",
+                  borderRadius: "999px",
+                  background: "rgba(5, 150, 105, 0.15)",
+                  color: "#059669",
+                  textTransform: "uppercase",
+                }}
+              >
+                Smart
+              </span>
             </Link>
             {isAuthenticated && (
               <>
@@ -389,6 +417,21 @@ export const Navbar: React.FC = () => {
               style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
             >
               {t("nav.packages")}
+            </Link>
+            <Link
+              to="/triage"
+              onClick={() => setMobileMenuOpen(false)}
+              style={{
+                padding: "0.5rem 0",
+                fontWeight: 600,
+                color: "#059669",
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+              }}
+            >
+              <Sparkles size={18} />
+              <span>AI Symptom Triage</span>
             </Link>
             {isAuthenticated ? (
               <>
