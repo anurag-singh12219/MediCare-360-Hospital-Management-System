@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { DoctorService } from "./doctor.service.js";
+import { Doctor } from "./doctor.model.js";
 import { SlotService } from "../availability/slot.service.js";
 import { AppError } from "../../common/errors/AppError.js";
 
@@ -73,6 +74,22 @@ export class DoctorController {
     try {
       const doctor = await DoctorService.createDoctor(req.body);
       res.status(201).json({
+        success: true,
+        data: { doctor },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getDoctorMe(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthorized();
+      const doctor = await Doctor.findOne({ userId: req.user.userId })
+        .populate("userId", "fullName email phone")
+        .populate("departmentId", "name slug");
+      if (!doctor) throw AppError.notFound("Doctor profile not found for this account");
+      res.status(200).json({
         success: true,
         data: { doctor },
       });

@@ -16,6 +16,8 @@ import {
   Globe,
   Stethoscope,
   ShieldCheck,
+  ShieldAlert,
+  Users,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.js";
 
@@ -246,6 +248,60 @@ export const Navbar: React.FC = () => {
                   <FileText size={18} />
                   <span>{t("nav.timeline")}</span>
                 </Link>
+                {(user?.role === "DOCTOR" || user?.role === "ADMIN") && (
+                  <Link
+                    to="/portal/doctor"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      fontWeight: 700,
+                      fontSize: "0.9375rem",
+                      color: isActive("/portal/doctor")
+                        ? "var(--primary-600)"
+                        : "var(--primary-700)",
+                    }}
+                  >
+                    <Stethoscope size={18} />
+                    <span>Doctor OPD</span>
+                  </Link>
+                )}
+                {(user?.role === "RECEPTIONIST" || user?.role === "ADMIN") && (
+                  <Link
+                    to="/portal/reception"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      fontWeight: 700,
+                      fontSize: "0.9375rem",
+                      color: isActive("/portal/reception")
+                        ? "var(--primary-600)"
+                        : "var(--primary-700)",
+                    }}
+                  >
+                    <Users size={18} />
+                    <span>Reception</span>
+                  </Link>
+                )}
+                {user?.role === "ADMIN" && (
+                  <Link
+                    to="/portal/admin"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      fontWeight: 700,
+                      fontSize: "0.9375rem",
+                      color: isActive("/portal/admin")
+                        ? "var(--primary-600)"
+                        : "var(--primary-700)",
+                    }}
+                  >
+                    <ShieldAlert size={18} />
+                    <span>Admin</span>
+                  </Link>
+                )}
               </>
             )}
           </nav>
@@ -357,6 +413,33 @@ export const Navbar: React.FC = () => {
                 >
                   {t("nav.timeline")}
                 </Link>
+                {(user?.role === "DOCTOR" || user?.role === "ADMIN") && (
+                  <Link
+                    to="/portal/doctor"
+                    onClick={() => setMobileMenuOpen(false)}
+                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
+                  >
+                    Doctor OPD Workspace
+                  </Link>
+                )}
+                {(user?.role === "RECEPTIONIST" || user?.role === "ADMIN") && (
+                  <Link
+                    to="/portal/reception"
+                    onClick={() => setMobileMenuOpen(false)}
+                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
+                  >
+                    Reception Desk
+                  </Link>
+                )}
+                {user?.role === "ADMIN" && (
+                  <Link
+                    to="/portal/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
+                  >
+                    Admin Portal
+                  </Link>
+                )}
                 <Link
                   to="/portal/profile"
                   onClick={() => setMobileMenuOpen(false)}

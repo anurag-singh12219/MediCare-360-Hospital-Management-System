@@ -1,6 +1,8 @@
+import mongoose from "mongoose";
 import { QueueTicket, IQueueTicket } from "./queueTicket.model.js";
 import { Appointment } from "../appointments/appointment.model.js";
 import { Doctor } from "../doctors/doctor.model.js";
+import { Department } from "../departments/department.model.js";
 import { CounterService } from "../counters/counter.service.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { eventBus } from "../../common/events/eventBus.js";
@@ -213,7 +215,11 @@ export class QueueService {
   static async getDoctorQueueBoard(doctorId: string, dateStr?: string) {
     const date = dateStr || new Date().toISOString().split("T")[0]!;
     return QueueTicket.find({ doctorId, date })
-      .populate("patientId", "gender bloodGroup")
+      .populate({
+        path: "patientId",
+        populate: { path: "userId", select: "fullName email phone" },
+      })
+      .populate("appointmentId")
       .sort({ tokenNumber: 1 });
   }
 
@@ -294,6 +300,63 @@ export class QueueService {
       estimatedWaitMinutes,
       doctorName: doctor?.userId?.fullName || "Doctor",
       departmentName: doctor?.departmentId?.name || "OPD",
+    };
+  }
+
+  /**
+   * Fetch today's department-wide queue board for big-screen lobby displays.
+   */
+  static async getDepartmentQueueBoard(departmentIdentifier: string, dateStr?: string) {
+    let department;
+    if (mongoose.isValidObjectId(departmentIdentifier)) {
+      department = await Department.findById(departmentIdentifier);
+    }
+    if (!department) {
+      department = await Department.findOne({ slug: departmentIdentifier.toLowerCase() });
+    }
+    if (!department) {
+      throw AppError.notFound("Department not found");
+    }
+
+    const todayStr = dateStr || new Date().toISOString().split("T")[0]!;
+    const doctors = await Doctor.find({ departmentId: department._id, isActive: true })
+      .populate("userId", "fullName")
+      .sort({ experienceYears: -1 });
+
+    const doctorQueues = await Promise.all(
+      doctors.map(async (doc) => {
+        const tickets = await QueueTicket.find({
+          doctorId: doc._id,
+          date: todayStr,
+        }).sort({ tokenNumber: 1 });
+
+        const servingTicket = tickets.find(
+          (t) => t.status === "IN_CONSULT" || t.status === "CALLED"
+        );
+        const nextTickets = tickets.filter((t) => t.status === "WAITING");
+
+        const user = doc.userId as unknown as { fullName?: string };
+
+        return {
+          doctorId: doc._id.toString(),
+          doctorName: user?.fullName || "Doctor",
+          specialization: doc.specialization,
+          currentServingToken: servingTicket ? servingTicket.tokenNumber : null,
+          servingStatus: servingTicket ? servingTicket.status : null,
+          nextTokens: nextTickets.slice(0, 6).map((t) => t.tokenNumber),
+          totalWaiting: nextTickets.length,
+        };
+      })
+    );
+
+    return {
+      department: {
+        id: department._id.toString(),
+        name: department.name,
+        slug: department.slug,
+      },
+      date: todayStr,
+      doctors: doctorQueues,
     };
   }
 }

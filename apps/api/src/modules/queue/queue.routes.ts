@@ -61,6 +61,9 @@ router.get(
   QueueController.getDoctorQueueBoard
 );
 
+// Department Lobby Board (Public & Display screen safe)
+router.get("/department/:departmentId", QueueController.getDepartmentQueueBoard);
+
 // Public-safe status query
 router.get("/:appointmentId", QueueController.getLiveQueueStatus);
 

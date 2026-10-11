@@ -9,6 +9,7 @@ export * from "./invoice.schema.js";
 export * from "./clinical.schema.js";
 export * from "./queue.schema.js";
 export * from "./notification.schema.js";
+export * from "./admin.schema.js";
 
 export const UserRoleSchema = z.nativeEnum(UserRole);
 export const AppointmentStatusSchema = z.nativeEnum(AppointmentStatus);

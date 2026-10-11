@@ -216,12 +216,11 @@ export const MedicalTimelinePage: React.FC = () => {
                         >
                           <span className="badge badge-emerald">{item.type}</span>
                           <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                            {new Date(item.timestamp || item.createdAt).toLocaleDateString(
-                              "en-IN",
-                              {
-                                dateStyle: "medium",
-                              }
-                            )}
+                            {new Date(
+                              item.timestamp || item.createdAt || Date.now()
+                            ).toLocaleDateString("en-IN", {
+                              dateStyle: "medium",
+                            })}
                           </span>
                         </div>
                         <h3

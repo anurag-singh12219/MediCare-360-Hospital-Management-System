@@ -111,3 +111,17 @@
   1. In Vite + React 19 setups with TypeScript `noUnusedLocals`, maintain strict types (`unknown` and explicit interfaces) rather than `any` to satisfy both Vite bundling and lint rules.
   2. 401 response queues must track an `isRefreshing` lock and replay queued requests once the token exchange finishes.
   3. Public assets from legacy sources can be ported into Vite's `public/` directory without altering the legacy source tree.
+
+### Phase 8: Staff and Clinical Portals, Bed Management & RBAC Boundaries
+
+- **What was built:** A comprehensive, multi-role hospital operations suite supporting doctors, receptionists, hospital administrators, and waiting hall displays:
+  1. **Doctor Consultation Workspace (`/portal/doctor`)**: Real-time queue board with token controls (`Call Next`, `Start Consultation`, `Finish`, `Skip`, `Recall`), patient allergy contraindication warning box, vitals and notes entry, digital prescription builder with live drug-drug interaction and duplicate therapy detection, override prompt with clinical rationale, weekly schedule editor, and OPD earnings analytics.
+  2. **Receptionist OPD Desk (`/portal/reception`)**: Real-time booked appointment lookup, one-click patient check-in atomically issuing tokens, counter walk-in booking wizard with cash/card collection and invoice generation, and doctor roster monitor.
+  3. **Big-Screen Lobby Display (`/display/:departmentId`)**: High-contrast, dark-mode kiosk view with animated "NOW SERVING" glowing token card, "NEXT IN LINE" grid, and Socket.IO real-time updates.
+  4. **Hospital Administrator Portal (`/portal/admin`)**: Staff and doctor directory with activation/suspension toggles, visual IPD bed board with status tiles (`FREE`, `OCCUPIED`, `CLEANING`), immutable compliance audit log inspector (DPDP Act & NABH aligned), and hospital system settings.
+  5. **Strict RBAC Guards**: Verification of role boundaries across routes and APIs (e.g. receptionist cannot access admin audit logs or doctor consultation APIs, patient cannot trigger staff check-in).
+- **Why this architecture:** Real-world hospitals require specialized consoles matching operational roles. Doctors need uninterrupted consultation workflows with live pharmacology safety checks, receptionists need fast one-click token issuance and counter cash collection, and administrators require full auditability and IPD bed occupancy visibility.
+- **Key takeaways:**
+  1. Testing UI components that render asynchronously with mock network clients requires defensive array handling (e.g. `Array.isArray(res.data.data) ? res.data.data : []`) to prevent transient `TypeError: filter is not a function` during test renders.
+  2. Big-screen TV displays need dedicated layouts without standard navigation bars to avoid accidental navigation in waiting hall kiosk hardware.
+  3. Immutable audit logs must capture both previous and next states (`diff`) alongside IP and user-agent for forensic compliance under India's DPDP Act.

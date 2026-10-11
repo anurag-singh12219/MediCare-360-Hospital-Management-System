@@ -15,6 +15,9 @@ const router: Router = Router();
 
 // Public doctor discovery
 router.get("/", validate({ query: DoctorFilterQuerySchema }), DoctorController.getDoctors);
+// Doctor Profile Self-Lookup
+router.get("/me", requireAuth, requireRole(UserRole.DOCTOR), DoctorController.getDoctorMe);
+
 router.get("/:id", DoctorController.getDoctorById);
 router.get("/:id/slots", DoctorController.getDoctorSlots);
 router.get("/:id/availability", AvailabilityController.getRules);

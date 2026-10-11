@@ -88,4 +88,15 @@ export class QueueController {
       next(error);
     }
   }
+
+  static async getDepartmentQueueBoard(req: Request, res: Response, next: NextFunction) {
+    try {
+      const departmentId = req.params.departmentId as string;
+      const date = req.query.date as string | undefined;
+      const board = await QueueService.getDepartmentQueueBoard(departmentId, date);
+      res.json({ success: true, data: board });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
