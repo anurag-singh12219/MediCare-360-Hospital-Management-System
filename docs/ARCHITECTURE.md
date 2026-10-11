@@ -70,3 +70,23 @@ Every API domain module follows a strict 4-layer architecture:
   - If the slot was already re-booked by another patient: immediately triggers 100% gateway refund, transitioning payment to `REFUNDED` with audit note.
 - **Server-Side PDF Streaming**: `InvoicePdfService` leverages PDFKit and QRCode to stream verifiable medical receipts in-memory without filesystem writes.
 - **Ownership Access Control**: Strict role and patient ID verification prevents unauthorized users from inspecting or downloading other patients' bills.
+
+## 9. Clinical Safety Engine, Digital Prescriptions & Consent-Gated Access
+
+- **Doctor Consultation Workflow**:
+  - Encounters are initialized upon consultation start (`POST /encounters/start`), moving the appointment to `IN_CONSULT`.
+  - Captures vital signs (BP, pulse, temperature, SpO2, weight), clinical complaints, multi-diagnosis arrays, and follow-up dates.
+  - Completing the encounter automatically transitions the appointment to `COMPLETED`.
+- **Multi-Tier Prescription Safety Engine**:
+  - Evaluates every prescribed medication against three clinical safety layers before saving:
+    1. _Allergy Cross-Check_: Compares patient allergies against drug name, generic name, and drug class (e.g. penicillin vs amoxicillin).
+    2. _Duplicate Drug Class_: Flags when multiple medications belong to the same pharmacological class (e.g. 2 NSAIDs).
+    3. _Drug-Drug Interactions_: Cross-references pairwise drug classes with the `Interaction` matrix, detecting hazardous combinations (e.g. Beta-Blockers + CCBs).
+  - Safety warnings default to blocking prescription creation (`400 Bad Request` with `SAFETY_WARNINGS_DETECTED`) unless the doctor explicitly provides `overrideAcknowledged: true` with an audited reason.
+- **Cryptographic Prescription Verification**:
+  - Prescriptions are signed with a deterministic SHA-256 hash and printed with a QR code.
+  - The public verification route (`GET /api/v1/verify/prescription/:hash`) confirms validity, doctor name, and issue date without exposing sensitive patient health details or medications (DPDP Act compliant).
+- **Consent-Gated Patient Timeline**:
+  - Unified timeline aggregates appointments, encounters, prescriptions, and medical records in reverse chronological order.
+  - Dual-gate doctor access control: Doctors can only inspect a patient's timeline if they have an active/historical appointment relationship OR a valid, unexpired, and unrevoked `Consent` grant.
+  - Every timeline read and consent access writes an immutable audit record to `AuditLog`.

@@ -1,40 +1,23 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { ClinicalService } from "./clinical.service.js";
+import { ClinicalController } from "./clinical.controller.js";
+import { requireAuth, requireRole } from "../../common/middleware/auth.js";
+import { validate } from "../../common/middleware/validate.js";
+import {
+  StartEncounterSchema,
+  SaveEncounterSchema,
+  CreatePrescriptionSchema,
+  CreateRecordSchema,
+  CreateConsentSchema,
+  UserRole,
+} from "@medicare360/shared";
 import { AppError } from "../../common/errors/AppError.js";
 
 const router: Router = Router();
 
-/**
- * @openapi
- * /clinical/medicines:
- *   get:
- *     summary: Search medicines in clinical directory
- *     tags: [Clinical]
- *     parameters:
- *       - in: query
- *         name: search
- *         schema:
- *           type: string
- *       - in: query
- *         name: drugClass
- *         schema:
- *           type: string
- *       - in: query
- *         name: form
- *         schema:
- *           type: string
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *     responses:
- *       200:
- *         description: List of medicines
- */
+// ----------------------------------------------------
+// Clinical Catalog & Interaction Checker
+// ----------------------------------------------------
 router.get("/medicines", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { search, drugClass, form, page, limit } = req.query;
@@ -58,28 +41,6 @@ router.get("/medicines", async (req: Request, res: Response, next: NextFunction)
   }
 });
 
-/**
- * @openapi
- * /clinical/interactions/check:
- *   post:
- *     summary: Check drug-drug interactions for a list of medicine IDs
- *     tags: [Clinical]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [medicineIds]
- *             properties:
- *               medicineIds:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       200:
- *         description: Interaction check result
- */
 router.post("/interactions/check", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { medicineIds } = req.body;
@@ -96,5 +57,80 @@ router.post("/interactions/check", async (req: Request, res: Response, next: Nex
     next(error);
   }
 });
+
+// ----------------------------------------------------
+// Encounters (Doctor workflow)
+// ----------------------------------------------------
+router.post(
+  "/encounters/start",
+  requireAuth,
+  requireRole(UserRole.DOCTOR),
+  validate({ body: StartEncounterSchema }),
+  ClinicalController.startEncounter
+);
+
+router.put(
+  "/encounters/:id",
+  requireAuth,
+  requireRole(UserRole.DOCTOR),
+  validate({ body: SaveEncounterSchema }),
+  ClinicalController.saveEncounter
+);
+
+router.get("/encounters/:id", requireAuth, ClinicalController.getEncounter);
+
+// ----------------------------------------------------
+// Prescriptions (Safety engine & digital signoff)
+// ----------------------------------------------------
+router.post(
+  "/prescriptions",
+  requireAuth,
+  requireRole(UserRole.DOCTOR),
+  validate({ body: CreatePrescriptionSchema }),
+  ClinicalController.createPrescription
+);
+
+router.get("/prescriptions/:id", requireAuth, ClinicalController.getPrescription);
+
+router.get("/prescriptions/:id/pdf", requireAuth, ClinicalController.downloadPrescriptionPdf);
+
+// ----------------------------------------------------
+// Medical Records & Timeline
+// ----------------------------------------------------
+router.post(
+  "/records",
+  requireAuth,
+  validate({ body: CreateRecordSchema }),
+  ClinicalController.createRecord
+);
+
+router.get("/patients/:id/timeline", requireAuth, ClinicalController.getPatientTimeline);
+
+// ----------------------------------------------------
+// Consents (Patient DPDP-compliant data sharing)
+// ----------------------------------------------------
+router.post(
+  "/consents",
+  requireAuth,
+  requireRole(UserRole.PATIENT),
+  validate({ body: CreateConsentSchema }),
+  ClinicalController.createConsent
+);
+
+router.post(
+  "/consents/:id/revoke",
+  requireAuth,
+  requireRole(UserRole.PATIENT),
+  ClinicalController.revokeConsent
+);
+
+router.get(
+  "/consents",
+  requireAuth,
+  requireRole(UserRole.PATIENT),
+  ClinicalController.getPatientConsents
+);
+
+router.get("/consents/view", ClinicalController.viewConsentCode);
 
 export default router;

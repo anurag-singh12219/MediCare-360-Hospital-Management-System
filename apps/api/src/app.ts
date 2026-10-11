@@ -17,6 +17,7 @@ import paymentRoutes from "./modules/payments/payment.routes.js";
 import waitlistRoutes from "./modules/waitlist/waitlist.routes.js";
 import { invoiceRouter } from "./modules/invoices/invoice.routes.js";
 import { InvoiceController } from "./modules/invoices/invoice.controller.js";
+import { ClinicalController } from "./modules/clinical/clinical.controller.js";
 import { swaggerRouter } from "./config/swagger.js";
 import { AppError } from "./common/errors/AppError.js";
 
@@ -54,6 +55,7 @@ export function createApp(): Express {
   apiV1Router.use("/waitlist", waitlistRoutes);
   apiV1Router.use("/invoices", invoiceRouter);
   apiV1Router.get("/verify/invoice/:invoiceNumber", InvoiceController.verifyInvoice);
+  apiV1Router.get("/verify/prescription/:hash", ClinicalController.verifyPrescription);
 
   // Mount API v1
   app.use("/api/v1", apiV1Router);

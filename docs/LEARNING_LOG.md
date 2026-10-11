@@ -64,3 +64,18 @@
   1. Atomic MongoDB `$inc` operations with `upsert: true` provide instantaneous, thread-safe sequence numbers without external locking services.
   2. Resolving late payment webhook arrivals requires a two-branch check against the partial unique index: reactivate if still unbooked, or automatically refund 100% to protect hospital trust.
   3. Generating PDFs directly into memory streams via PDFKit avoids disk I/O bottlenecks and temporary file cleanup edge cases.
+
+## Phase 5: Clinical Module, Safety Engine & Consent-Gated Records (Backend)
+
+- **What was built:** A comprehensive clinical workflow engine supporting doctor consultations, multi-tier prescription safety checks, digital prescription signoff, and DPDP-compliant consent sharing:
+  1. `Encounter` and `Prescription` models with `EncounterService` managing consultation lifecycles and automatic appointment completion.
+  2. Multi-tier clinical safety engine in `PrescriptionService` covering allergy cross-checking (e.g. penicillin vs amoxicillin), duplicate drug classes (e.g. concurrent NSAIDs), and pairwise drug interactions.
+  3. Mandatory safety override protocol: warnings prevent saving by default unless acknowledged with an explicit medical justification, which is immediately recorded in `AuditLog`.
+  4. Server-side PDF prescription generation with QR verification linking to `/verify/prescription/:hash` (sanitized public output protecting patient PII).
+  5. `MedicalRecord` and `Consent` models with `ConsentService` and `RecordService` enabling patient-governed data sharing, time-limited doctor access codes, and revocation.
+  6. Unified `GET /patients/:id/timeline` endpoint combining appointments, encounters, prescriptions, and records in chronological order with zero-trust doctor authorization (direct relationship or active consent) and audit logging.
+- **Why this architecture:** Patient safety and healthcare privacy (DPDP Act) are paramount. Unchecked prescribing causes severe adverse drug events, while unauthorized electronic health record (EHR) browsing violates medical ethics and statutory regulations. The dual-gate access control mechanism and automated drug safety engine enforce these safeguards at the API layer.
+- **Key takeaways:**
+  1. Multi-tier safety engines should categorize warnings with actionable clinical severity (`CONTRAINDICATED`, `MAJOR`, `MODERATE`, `MINOR`) and require explicit audit-logged overrides rather than silently ignoring risks.
+  2. To comply with privacy laws, public verification QR codes on medical documents must verify authenticity (doctor, institution, issuance timestamp) while strictly stripping patient identity and prescription contents from unauthenticated responses.
+  3. Doctor access to medical records should never be granted globally; zero-trust relationship checking (past/present appointment or valid consent grant) must be enforced at the service level on every read.

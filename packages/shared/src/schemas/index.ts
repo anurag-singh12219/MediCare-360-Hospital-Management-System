@@ -6,6 +6,7 @@ export * from "./catalogue.schema.js";
 export * from "./appointment.schema.js";
 export * from "./payment.schema.js";
 export * from "./invoice.schema.js";
+export * from "./clinical.schema.js";
 
 export const UserRoleSchema = z.nativeEnum(UserRole);
 export const AppointmentStatusSchema = z.nativeEnum(AppointmentStatus);

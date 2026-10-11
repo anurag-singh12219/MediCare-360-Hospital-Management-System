@@ -86,3 +86,17 @@ export const InvoiceStatus = {
   REFUNDED: "REFUNDED",
 } as const;
 export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
+
+export const EncounterStatus = {
+  DRAFT: "DRAFT",
+  COMPLETED: "COMPLETED",
+} as const;
+export type EncounterStatus = (typeof EncounterStatus)[keyof typeof EncounterStatus];
+
+export const InteractionSeverity = {
+  CONTRAINDICATED: "CONTRAINDICATED",
+  MAJOR: "MAJOR",
+  MODERATE: "MODERATE",
+  MINOR: "MINOR",
+} as const;
+export type InteractionSeverity = (typeof InteractionSeverity)[keyof typeof InteractionSeverity];

@@ -18,7 +18,9 @@ export class InvoicePdfService {
     let doctorUser: IUser | null = null;
     let doctorDetails: (IDoctor & { userId: IUser }) | null = null;
     if (invoice.doctorId) {
-      doctorDetails = await Doctor.findById(invoice.doctorId).populate<{ userId: IUser }>("userId");
+      doctorDetails = (await Doctor.findById(invoice.doctorId).populate<{ userId: IUser }>(
+        "userId"
+      )) as unknown as (IDoctor & { userId: IUser }) | null;
       doctorUser = doctorDetails?.userId || null;
     }
 
