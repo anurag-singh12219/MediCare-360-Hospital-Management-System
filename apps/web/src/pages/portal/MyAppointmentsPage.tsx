@@ -183,6 +183,7 @@ export const MyAppointmentsPage: React.FC = () => {
                 day: "numeric",
                 month: "short",
                 year: "numeric",
+                timeZone: "Asia/Kolkata",
               });
               const formattedTime = startDate.toLocaleTimeString("en-IN", {
                 hour: "2-digit",

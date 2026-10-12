@@ -76,6 +76,10 @@ export const LobbyDisplayPage: React.FC = () => {
 
   useEffect(() => {
     void fetchBoard(selectedDeptSlug);
+    const interval = setInterval(() => {
+      void fetchBoard(selectedDeptSlug);
+    }, 5000);
+    return () => clearInterval(interval);
   }, [selectedDeptSlug, fetchBoard]);
 
   // Audio cue function
@@ -114,17 +118,20 @@ export const LobbyDisplayPage: React.FC = () => {
       }
     };
 
-    const handleCheckedIn = () => void fetchBoard(selectedDeptSlug);
-    const handleFinished = () => void fetchBoard(selectedDeptSlug);
+    const handleBoardUpdate = () => void fetchBoard(selectedDeptSlug);
 
-    socket.on("queue.called", handleQueueEvent);
-    socket.on("queue.checked_in", handleCheckedIn);
-    socket.on("queue.finished", handleFinished);
+    socket.on("queue:ticket_called", handleQueueEvent);
+    socket.on("queue:ticket_started", handleBoardUpdate);
+    socket.on("queue:ticket_finished", handleBoardUpdate);
+    socket.on("queue:ticket_skipped", handleBoardUpdate);
+    socket.on("queue:update", handleBoardUpdate);
 
     return () => {
-      socket.off("queue.called", handleQueueEvent);
-      socket.off("queue.checked_in", handleCheckedIn);
-      socket.off("queue.finished", handleFinished);
+      socket.off("queue:ticket_called", handleQueueEvent);
+      socket.off("queue:ticket_started", handleBoardUpdate);
+      socket.off("queue:ticket_finished", handleBoardUpdate);
+      socket.off("queue:ticket_skipped", handleBoardUpdate);
+      socket.off("queue:update", handleBoardUpdate);
     };
   }, [socket, selectedDeptSlug, lastAnnouncedToken, playChime, fetchBoard]);
 

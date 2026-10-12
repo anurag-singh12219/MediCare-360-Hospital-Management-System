@@ -199,6 +199,9 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
       "queue:join",
       async (data: { doctorId?: string; date?: string; appointmentId?: string }) => {
         try {
+          let joinedDoctor = false;
+          let joinedAppointment = false;
+
           if (data?.doctorId && data?.date) {
             let canJoinDoctor = false;
             if (user.role === UserRole.ADMIN || user.role === UserRole.RECEPTIONIST) {
@@ -212,6 +215,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
             if (canJoinDoctor) {
               const room = `doctor:${data.doctorId}:${data.date}`;
               socket.join(room);
+              joinedDoctor = true;
               logger.debug({ socketId: socket.id, room }, "Joined doctor queue room");
             }
           }
@@ -239,11 +243,25 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
             if (canJoinAppointment) {
               const room = `appointment:${data.appointmentId}`;
               socket.join(room);
+              joinedAppointment = true;
               logger.debug({ socketId: socket.id, room }, "Joined appointment room");
             }
           }
 
-          socket.emit("queue:joined", { success: true, ...data });
+          const requestedDoctor = Boolean(data?.doctorId && data?.date);
+          const requestedAppointment = Boolean(data?.appointmentId);
+          const success = Boolean(
+            (!requestedDoctor || joinedDoctor) &&
+            (!requestedAppointment || joinedAppointment) &&
+            (requestedDoctor || requestedAppointment)
+          );
+
+          socket.emit("queue:joined", {
+            success,
+            joinedDoctor,
+            joinedAppointment,
+            ...data,
+          });
         } catch (err) {
           logger.error({ err }, "Error in queue:join handler");
           socket.emit("queue:error", { message: "Internal queue join error" });
@@ -281,9 +299,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   });
 
   eventBus.onEvent("queue.called", (payload) => {
-    const today = new Date().toISOString().split("T")[0]!;
-    const date = (payload as any).date || today;
-    io.to(`doctor:${payload.doctorId}:${date}`).emit("queue:ticket_called", payload);
+    io.to(`doctor:${payload.doctorId}:${payload.date}`).emit("queue:ticket_called", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_called", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_update", {
       type: "CALLED",
@@ -292,9 +308,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   });
 
   eventBus.onEvent("queue.started", (payload) => {
-    const today = new Date().toISOString().split("T")[0]!;
-    const date = (payload as any).date || today;
-    io.to(`doctor:${payload.doctorId}:${date}`).emit("queue:ticket_started", payload);
+    io.to(`doctor:${payload.doctorId}:${payload.date}`).emit("queue:ticket_started", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_started", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_update", {
       type: "IN_CONSULT",
@@ -303,9 +317,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   });
 
   eventBus.onEvent("queue.finished", (payload) => {
-    const today = new Date().toISOString().split("T")[0]!;
-    const date = (payload as any).date || today;
-    io.to(`doctor:${payload.doctorId}:${date}`).emit("queue:ticket_finished", payload);
+    io.to(`doctor:${payload.doctorId}:${payload.date}`).emit("queue:ticket_finished", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_finished", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_update", {
       type: "DONE",
@@ -314,9 +326,7 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   });
 
   eventBus.onEvent("queue.skipped", (payload) => {
-    const today = new Date().toISOString().split("T")[0]!;
-    const date = (payload as any).date || today;
-    io.to(`doctor:${payload.doctorId}:${date}`).emit("queue:ticket_skipped", payload);
+    io.to(`doctor:${payload.doctorId}:${payload.date}`).emit("queue:ticket_skipped", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_skipped", payload);
     io.to(`appointment:${payload.appointmentId}`).emit("queue:ticket_update", {
       type: "SKIPPED",

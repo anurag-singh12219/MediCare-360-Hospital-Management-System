@@ -421,6 +421,14 @@ export class AppointmentService {
       throw AppError.notFound("Appointment reservation not found");
     }
 
+    const patient = await Patient.findOne({ userId });
+    const isOwner =
+      (patient && appointment.patientId.equals(patient._id)) ||
+      (appointment.createdBy && appointment.createdBy.toString() === userId);
+    if (!isOwner) {
+      throw AppError.forbidden("You are not authorized to confirm this appointment");
+    }
+
     if (appointment.status === AppointmentStatus.BOOKED) {
       return appointment;
     }
@@ -431,16 +439,12 @@ export class AppointmentService {
       );
     }
 
-    const patient = await Patient.findOne({ userId });
-    const isOwner =
-      (patient && appointment.patientId.equals(patient._id)) ||
-      (appointment.createdBy && appointment.createdBy.toString() === userId);
-    if (!isOwner) {
-      throw AppError.forbidden("You are not authorized to confirm this appointment");
-    }
-
     const updated = await Appointment.findOneAndUpdate(
-      { _id: appointment._id, status: AppointmentStatus.HELD },
+      {
+        _id: appointment._id,
+        status: AppointmentStatus.HELD,
+        $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $gte: new Date() } }],
+      },
       { $set: { status: AppointmentStatus.BOOKED, holdExpiresAt: null } },
       { new: true }
     );

@@ -196,25 +196,25 @@ export class BedService {
       : null;
 
     if (!patientObjectId && input.patientPhone) {
-      let user = await User.findOne({ phone: input.patientPhone });
-      if (!user) {
-        user = await User.create({
-          fullName: input.patientName,
-          phone: input.patientPhone,
-          email: `inpatient.${Date.now()}.${Math.floor(Math.random() * 10000)}@medicare360.local`,
-          passwordHash: "INPATIENT_UNREGISTERED",
-          role: UserRole.PATIENT,
-          isVerified: true,
-        });
+      const existingUser = await User.findOne({ phone: input.patientPhone });
+      if (existingUser) {
+        throw AppError.badRequest(
+          "A patient account with this phone number already exists. Please select the existing patient explicitly to link this admission."
+        );
       }
-      let patient = await Patient.findOne({ userId: user._id });
-      if (!patient) {
-        patient = await Patient.create({
-          userId: user._id,
-          allergies: [],
-          chronicConditions: [],
-        });
-      }
+      const user = await User.create({
+        fullName: input.patientName,
+        phone: input.patientPhone,
+        email: `inpatient.${Date.now()}.${Math.floor(Math.random() * 10000)}@medicare360.local`,
+        passwordHash: "INPATIENT_UNREGISTERED",
+        role: UserRole.PATIENT,
+        isVerified: true,
+      });
+      const patient = await Patient.create({
+        userId: user._id,
+        allergies: [],
+        chronicConditions: [],
+      });
       patientObjectId = patient._id;
     }
 
@@ -300,25 +300,7 @@ export class BedService {
       throw AppError.badRequest("Source bed must be currently occupied to transfer");
     }
 
-    const targetBed = await Bed.findOneAndUpdate(
-      { _id: input.toBedId, status: BedStatus.FREE },
-      {
-        $set: {
-          status: BedStatus.OCCUPIED,
-          patientName: sourceBed.patientName,
-          patientPhone: sourceBed.patientPhone,
-          patientId: sourceBed.patientId,
-          doctorId: sourceBed.doctorId,
-          currentAdmissionId: sourceBed.currentAdmissionId,
-          admittedAt: sourceBed.admittedAt,
-          notes: `Transferred from ${sourceBed.bedNumber} (${sourceBed.ward})`,
-        },
-      },
-      { new: true }
-    );
-
-    if (!targetBed) {
-      // Roll back source claim
+    const restoreSourceBed = async () => {
       await Bed.findByIdAndUpdate(sourceBed._id, {
         $set: {
           status: BedStatus.OCCUPIED,
@@ -331,70 +313,111 @@ export class BedService {
           notes: sourceBed.notes,
         },
       });
-      throw AppError.conflict("Target bed is not available or already occupied");
-    }
+    };
 
-    // Update active admission with transfer history
-    let admission: IAdmission | null = null;
-    if (sourceBed.currentAdmissionId) {
-      admission = await Admission.findByIdAndUpdate(
-        sourceBed.currentAdmissionId,
+    let targetBed: IBed | null = null;
+    try {
+      targetBed = await Bed.findOneAndUpdate(
+        { _id: input.toBedId, status: BedStatus.FREE },
         {
           $set: {
-            bedId: targetBed._id,
-            ward: targetBed.ward,
-            dailyRate: targetBed.dailyRate,
-          },
-          $push: {
-            transfers: {
-              fromBedId: sourceBed._id,
-              toBedId: targetBed._id,
-              fromWard: sourceBed.ward,
-              toWard: targetBed.ward,
-              transferredAt: new Date(),
-              reason: input.reason,
-            },
+            status: BedStatus.OCCUPIED,
+            patientName: sourceBed.patientName,
+            patientPhone: sourceBed.patientPhone,
+            patientId: sourceBed.patientId,
+            doctorId: sourceBed.doctorId,
+            currentAdmissionId: sourceBed.currentAdmissionId,
+            admittedAt: sourceBed.admittedAt,
+            notes: `Transferred from ${sourceBed.bedNumber} (${sourceBed.ward})`,
           },
         },
         { new: true }
       );
+
+      if (!targetBed) {
+        await restoreSourceBed();
+        throw AppError.conflict("Target bed is not available or already occupied");
+      }
+
+      // Update active admission with transfer history
+      let admission: IAdmission | null = null;
+      if (sourceBed.currentAdmissionId) {
+        admission = await Admission.findByIdAndUpdate(
+          sourceBed.currentAdmissionId,
+          {
+            $set: {
+              bedId: targetBed._id,
+              ward: targetBed.ward,
+              dailyRate: targetBed.dailyRate,
+            },
+            $push: {
+              transfers: {
+                fromBedId: sourceBed._id,
+                toBedId: targetBed._id,
+                fromWard: sourceBed.ward,
+                toWard: targetBed.ward,
+                transferredAt: new Date(),
+                reason: input.reason,
+              },
+            },
+          },
+          { new: true }
+        );
+      }
+
+      // Complete source bed cleanup
+      await Bed.findByIdAndUpdate(sourceBed._id, {
+        $set: {
+          status: BedStatus.CLEANING,
+          patientName: null,
+          patientPhone: null,
+          patientId: null,
+          doctorId: null,
+          currentAdmissionId: null,
+          admittedAt: null,
+          notes: `Needs sanitization after transfer of patient to ${targetBed.bedNumber}`,
+        },
+      });
+
+      await AuditService.log({
+        actorId: actorId || null,
+        action: "BED_TRANSFERRED",
+        resourceType: "BED",
+        resourceId: targetBed._id.toString(),
+        diff: {
+          fromBed: sourceBed.bedNumber,
+          toBed: targetBed.bedNumber,
+          reason: input.reason,
+        },
+      });
+
+      this.broadcastBedUpdate("bed:transferred", {
+        fromBedId: sourceBed._id.toString(),
+        toBedId: targetBed._id.toString(),
+        fromBedNumber: sourceBed.bedNumber,
+        toBedNumber: targetBed.bedNumber,
+        patientName: targetBed.patientName,
+      });
+
+      return { fromBed: sourceBed, toBed: targetBed, admission: admission as IAdmission };
+    } catch (err) {
+      if (targetBed) {
+        await Bed.findByIdAndUpdate(targetBed._id, {
+          $set: {
+            status: BedStatus.FREE,
+            patientName: null,
+            patientPhone: null,
+            patientId: null,
+            doctorId: null,
+            currentAdmissionId: null,
+            admittedAt: null,
+            notes: null,
+          },
+        });
+      }
+      await restoreSourceBed();
+      throw err;
     }
-
-    // Complete source bed cleanup
-    await Bed.findByIdAndUpdate(sourceBed._id, {
-      $set: {
-        status: BedStatus.CLEANING,
-        patientName: null,
-        patientPhone: null,
-        patientId: null,
-        doctorId: null,
-        currentAdmissionId: null,
-        admittedAt: null,
-        notes: `Needs sanitization after transfer of patient to ${targetBed.bedNumber}`,
-      },
-    });
-
-    await AuditService.log({
-      actorId: actorId || null,
-      action: "BED_TRANSFERRED",
-      resourceType: "BED",
-      resourceId: targetBed._id.toString(),
-      diff: {
-        fromBed: sourceBed.bedNumber,
-        toBed: targetBed.bedNumber,
-        reason: input.reason,
-      },
-    });
-
-    this.broadcastBedUpdate("bed:transferred", {
-      fromBedId: sourceBed._id.toString(),
-      toBedId: targetBed._id.toString(),
-      fromBedNumber: sourceBed.bedNumber,
-      toBedNumber: targetBed.bedNumber,
-      patientName: targetBed.patientName,
-    });
-
-    return { fromBed: sourceBed, toBed: targetBed, admission: admission as IAdmission };
   }
 
   /**
@@ -419,101 +442,135 @@ export class BedService {
       throw AppError.badRequest("Bed is not currently occupied");
     }
 
-    // Find active admission
-    const admission = bed.currentAdmissionId
-      ? await Admission.findById(bed.currentAdmissionId)
-      : await Admission.findOne({ bedId: bed._id, status: "ADMITTED" }).sort({ admittedAt: -1 });
-
-    if (!admission) {
-      // Roll back bed claim
+    const restoreBedClaim = async () => {
       await Bed.findByIdAndUpdate(bed._id, {
-        $set: { status: BedStatus.OCCUPIED, notes: bed.notes },
+        $set: {
+          status: BedStatus.OCCUPIED,
+          patientName: bed.patientName,
+          patientPhone: bed.patientPhone,
+          patientId: bed.patientId,
+          doctorId: bed.doctorId,
+          currentAdmissionId: bed.currentAdmissionId,
+          admittedAt: bed.admittedAt,
+          notes: bed.notes,
+        },
       });
-      throw AppError.notFound("No active admission record found for this bed");
-    }
+    };
 
-    const dischargeDate = new Date();
-    const admitDate = new Date(admission.admittedAt);
-    const msDiff = dischargeDate.getTime() - admitDate.getTime();
-    const stayDays = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
-    const dailyRate = bed.dailyRate || WARD_PRICING[bed.ward] || 1500;
-    const totalBedCharges = stayDays * dailyRate;
+    let admissionSaved = false;
+    try {
+      // Find active admission
+      const admission = bed.currentAdmissionId
+        ? await Admission.findById(bed.currentAdmissionId)
+        : await Admission.findOne({ bedId: bed._id, status: "ADMITTED" }).sort({ admittedAt: -1 });
 
-    // Resolve patient for invoice creation - only use admission.patientId!
-    const invoicePatientId = admission.patientId ? admission.patientId.toString() : null;
+      if (!admission) {
+        await restoreBedClaim();
+        throw AppError.notFound("No active admission record found for this bed");
+      }
 
-    // 1. Generate Final Inpatient Invoice
-    let invoice = null;
-    if (invoicePatientId) {
-      invoice = await InvoiceService.createInvoice({
-        patientId: invoicePatientId,
-        doctorId: admission.doctorId ? admission.doctorId.toString() : undefined,
-        lineItems: [
-          {
-            description: `IPD Bed Charges: ${bed.ward} (Bed ${bed.bedNumber}) - ${stayDays} Day(s)`,
-            quantity: stayDays,
-            unitPrice: dailyRate,
-            amount: totalBedCharges,
-          },
-        ],
-        taxRate: 18, // 18% GST standard hospital billing
-        discount: 0,
+      const dischargeDate = new Date();
+      const admitDate = new Date(admission.admittedAt);
+      const msDiff = dischargeDate.getTime() - admitDate.getTime();
+      const stayDays = Math.max(1, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
+      const dailyRate = bed.dailyRate || WARD_PRICING[bed.ward] || 1500;
+      const totalBedCharges = stayDays * dailyRate;
+
+      // Resolve patient for invoice creation - only use admission.patientId!
+      const invoicePatientId = admission.patientId ? admission.patientId.toString() : null;
+
+      // 1. Generate Final Inpatient Invoice
+      let invoice = null;
+      if (invoicePatientId) {
+        invoice = await InvoiceService.createInvoice({
+          patientId: invoicePatientId,
+          doctorId: admission.doctorId ? admission.doctorId.toString() : undefined,
+          lineItems: [
+            {
+              description: `IPD Bed Charges: ${bed.ward} (Bed ${bed.bedNumber}) - ${stayDays} Day(s)`,
+              quantity: stayDays,
+              unitPrice: dailyRate,
+              amount: totalBedCharges,
+            },
+          ],
+          taxRate: 18, // 18% GST standard hospital billing
+          discount: 0,
+        });
+      }
+
+      // 2. Update Admission Record
+      admission.status = "DISCHARGED";
+      admission.dischargedAt = dischargeDate;
+      admission.totalDays = stayDays;
+      admission.totalBedCharges = totalBedCharges;
+      admission.dischargeDiagnosis = input.dischargeDiagnosis;
+      admission.dischargeNotes = input.dischargeNotes;
+      admission.followUpDate = input.followUpDate || null;
+      if (invoice) {
+        admission.invoiceId = invoice._id;
+      }
+      await admission.save();
+      admissionSaved = true;
+
+      // 3. Mark Bed as CLEANING
+      const prevPatient = bed.patientName;
+      bed.status = BedStatus.CLEANING;
+      bed.patientName = null;
+      bed.patientPhone = null;
+      bed.patientId = null;
+      bed.doctorId = null;
+      bed.currentAdmissionId = null;
+      bed.admittedAt = null;
+      bed.notes = `Needs sanitization following discharge of ${prevPatient || "patient"}`;
+      await bed.save();
+
+      // 4. Generate Discharge Summary PDF Buffer
+      const pdfBuffer = await DischargePdfService.generateDischargeSummaryPdfBuffer(admission);
+
+      // 5. Audit Logging
+      await AuditService.log({
+        actorId: actorId || null,
+        action: "BED_DISCHARGED",
+        resourceType: "BED",
+        resourceId: bed._id.toString(),
+        diff: {
+          bedNumber: bed.bedNumber,
+          ward: bed.ward,
+          stayDays,
+          totalBedCharges,
+          invoiceId: invoice?._id?.toString(),
+        },
       });
-    }
 
-    // 2. Update Admission Record
-    admission.status = "DISCHARGED";
-    admission.dischargedAt = dischargeDate;
-    admission.totalDays = stayDays;
-    admission.totalBedCharges = totalBedCharges;
-    admission.dischargeDiagnosis = input.dischargeDiagnosis;
-    admission.dischargeNotes = input.dischargeNotes;
-    admission.followUpDate = input.followUpDate || null;
-    if (invoice) {
-      admission.invoiceId = invoice._id;
-    }
-    await admission.save();
-
-    // 3. Mark Bed as CLEANING
-    const prevPatient = bed.patientName;
-    bed.status = BedStatus.CLEANING;
-    bed.patientName = null;
-    bed.patientPhone = null;
-    bed.patientId = null;
-    bed.doctorId = null;
-    bed.currentAdmissionId = null;
-    bed.admittedAt = null;
-    bed.notes = `Needs sanitization following discharge of ${prevPatient || "patient"}`;
-    await bed.save();
-
-    // 4. Generate Discharge Summary PDF Buffer
-    const pdfBuffer = await DischargePdfService.generateDischargeSummaryPdfBuffer(admission);
-
-    // 5. Audit Logging
-    await AuditService.log({
-      actorId: actorId || null,
-      action: "BED_DISCHARGED",
-      resourceType: "BED",
-      resourceId: bed._id.toString(),
-      diff: {
+      this.broadcastBedUpdate("bed:discharged", {
+        bedId: bed._id.toString(),
         bedNumber: bed.bedNumber,
         ward: bed.ward,
-        stayDays,
-        totalBedCharges,
-        invoiceId: invoice?._id?.toString(),
-      },
-    });
+        status: BedStatus.CLEANING,
+        admissionId: admission._id.toString(),
+        invoiceNumber: invoice?.invoiceNumber,
+      });
 
-    this.broadcastBedUpdate("bed:discharged", {
-      bedId: bed._id.toString(),
-      bedNumber: bed.bedNumber,
-      ward: bed.ward,
-      status: BedStatus.CLEANING,
-      admissionId: admission._id.toString(),
-      invoiceNumber: invoice?.invoiceNumber,
-    });
-
-    return { bed, admission, invoice, pdfBuffer };
+      return { bed, admission, invoice, pdfBuffer };
+    } catch (err) {
+      if (!admissionSaved) {
+        await restoreBedClaim();
+      } else {
+        await Bed.findByIdAndUpdate(bed._id, {
+          $set: {
+            status: BedStatus.CLEANING,
+            patientName: null,
+            patientPhone: null,
+            patientId: null,
+            doctorId: null,
+            currentAdmissionId: null,
+            admittedAt: null,
+            notes: `Needs sanitization following discharge of ${bed.patientName || "patient"}`,
+          },
+        });
+      }
+      throw err;
+    }
   }
 
   /**
@@ -521,7 +578,12 @@ export class BedService {
    */
   static async markBedCleaned(bedId: string, actorId?: string): Promise<IBed> {
     const bed = await Bed.findOneAndUpdate(
-      { _id: bedId, status: BedStatus.CLEANING },
+      {
+        _id: bedId,
+        status: BedStatus.CLEANING,
+        notes: { $nin: ["Transfer in progress", "Discharge in progress"] },
+        currentAdmissionId: null,
+      },
       { $set: { status: BedStatus.FREE, notes: null } },
       { new: true }
     );
@@ -529,6 +591,16 @@ export class BedService {
       const existing = await Bed.findById(bedId);
       if (!existing) {
         throw AppError.notFound("Bed not found");
+      }
+      if (
+        existing.status !== BedStatus.CLEANING ||
+        existing.currentAdmissionId !== null ||
+        existing.notes === "Transfer in progress" ||
+        existing.notes === "Discharge in progress"
+      ) {
+        throw AppError.conflict(
+          "Bed cannot be marked free while an operation or admission is in progress"
+        );
       }
       throw AppError.conflict("Bed is not currently in CLEANING status");
     }

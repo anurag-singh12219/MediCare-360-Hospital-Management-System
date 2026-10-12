@@ -89,6 +89,7 @@ export class QueueService {
       doctorId: nextTicket.doctorId.toString(),
       patientId: nextTicket.patientId.toString(),
       tokenNumber: nextTicket.tokenNumber,
+      date: nextTicket.date,
     });
 
     // Check if another waiting ticket has reached position 2 (meaning they are next)
@@ -133,6 +134,7 @@ export class QueueService {
       appointmentId: ticket.appointmentId.toString(),
       doctorId: ticket.doctorId.toString(),
       tokenNumber: ticket.tokenNumber,
+      date: ticket.date,
     });
 
     return ticket;
@@ -166,6 +168,7 @@ export class QueueService {
       doctorId: ticket.doctorId.toString(),
       tokenNumber: ticket.tokenNumber,
       durationMinutes: ticket.durationMinutes,
+      date: ticket.date,
     });
 
     return ticket;
@@ -188,6 +191,7 @@ export class QueueService {
       appointmentId: ticket.appointmentId.toString(),
       doctorId: ticket.doctorId.toString(),
       tokenNumber: ticket.tokenNumber,
+      date: ticket.date,
     });
 
     return ticket;
@@ -212,6 +216,7 @@ export class QueueService {
       doctorId: ticket.doctorId.toString(),
       patientId: ticket.patientId.toString(),
       tokenNumber: ticket.tokenNumber,
+      date: ticket.date,
     });
 
     return ticket;

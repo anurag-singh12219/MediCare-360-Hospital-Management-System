@@ -168,15 +168,15 @@ export const DoctorWorkspacePage: React.FC = () => {
     try {
       const res = await apiClient.get(`/doctors/${docId}/availability`);
       if (res.data?.success && Array.isArray(res.data.data?.rules)) {
-        if (res.data.data.rules.length > 0) {
-          setWeeklyRules(
-            res.data.data.rules.map((r: any) => ({
+        setWeeklyRules(
+          res.data.data.rules.map(
+            (r: { weekday: number; startTime: string; endTime: string }) => ({
               weekday: r.weekday,
               startTime: r.startTime,
               endTime: r.endTime,
-            }))
-          );
-        }
+            })
+          )
+        );
       }
     } catch (err) {
       console.error("Failed to fetch availability rules", err);
@@ -389,10 +389,23 @@ export const DoctorWorkspacePage: React.FC = () => {
       if (!encounterId) throw new Error("Could not initialize consultation encounter");
 
       // Save clinical encounter notes & diagnosis
+      const formattedBp =
+        vitals.bpSystolic > 0 && vitals.bpDiastolic > 0
+          ? `${vitals.bpSystolic}/${vitals.bpDiastolic}`
+          : undefined;
+      const structuredVitals = {
+        bp: formattedBp,
+        pulse: vitals.pulse > 0 ? vitals.pulse : undefined,
+        temp: vitals.temperature > 0 ? vitals.temperature : undefined,
+        spo2: vitals.spo2 > 0 ? vitals.spo2 : undefined,
+        weight: vitals.weightKg > 0 ? vitals.weightKg : undefined,
+      };
+
       await apiClient.put(`/clinical/encounters/${encounterId}`, {
         complaints: chiefComplaint,
         notes: examination,
         diagnosis: diagnosis ? [diagnosis] : [],
+        vitals: structuredVitals,
         followUpDate: followUpDate ? new Date(followUpDate).toISOString() : null,
       });
 

@@ -66,8 +66,6 @@ const PaymentSchema = new Schema<IPayment>(
     razorpayPaymentId: {
       type: String,
       default: null,
-      unique: true,
-      sparse: true,
     },
     razorpaySignature: {
       type: String,
@@ -103,6 +101,14 @@ const PaymentSchema = new Schema<IPayment>(
         return result;
       },
     },
+  }
+);
+
+PaymentSchema.index(
+  { razorpayPaymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { razorpayPaymentId: { $type: "string" } },
   }
 );
 

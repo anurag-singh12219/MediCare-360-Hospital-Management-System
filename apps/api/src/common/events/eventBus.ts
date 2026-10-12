@@ -35,12 +35,14 @@ export interface DomainEvents {
     doctorId: string;
     patientId: string;
     tokenNumber: number;
+    date: string;
   };
   "queue.started": {
     ticketId: string;
     appointmentId: string;
     doctorId: string;
     tokenNumber: number;
+    date: string;
   };
   "queue.finished": {
     ticketId: string;
@@ -48,12 +50,14 @@ export interface DomainEvents {
     doctorId: string;
     tokenNumber: number;
     durationMinutes: number;
+    date: string;
   };
   "queue.skipped": {
     ticketId: string;
     appointmentId: string;
     doctorId: string;
     tokenNumber: number;
+    date: string;
   };
   "queue.you_are_next": {
     appointmentId: string;

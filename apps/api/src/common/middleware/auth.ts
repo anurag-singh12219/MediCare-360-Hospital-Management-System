@@ -25,8 +25,17 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     return next(AppError.unauthorized("Authentication token required"));
   }
 
+  let payload: AccessTokenPayload;
   try {
-    const payload = verifyAccessToken(token);
+    payload = verifyAccessToken(token);
+  } catch (err) {
+    if (err instanceof AppError) {
+      return next(err);
+    }
+    return next(AppError.unauthorized("Invalid or expired authentication token"));
+  }
+
+  try {
     const user = await User.findById(payload.userId).select("status");
     if (!user || user.status === "SUSPENDED") {
       return next(AppError.unauthorized("Account is suspended or invalid"));
@@ -37,7 +46,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     if (err instanceof AppError) {
       return next(err);
     }
-    return next(AppError.unauthorized("Invalid or expired authentication token"));
+    return next(err);
   }
 }
 

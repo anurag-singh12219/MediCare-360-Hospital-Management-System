@@ -79,6 +79,11 @@ export const LiveQueuePage: React.FC = () => {
 
   useEffect(() => {
     void loadActiveQueueState();
+    if (!appointmentIdParam) return;
+    const interval = setInterval(() => {
+      void loadActiveQueueState();
+    }, 10000);
+    return () => clearInterval(interval);
   }, [appointmentIdParam]);
 
   // Real-time socket event subscription
