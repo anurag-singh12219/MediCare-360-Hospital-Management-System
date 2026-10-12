@@ -86,7 +86,17 @@ export class NotificationService {
         ReminderScheduler.rescheduleAppointmentReminders(
           payload.appointmentId,
           patient.userId.toString(),
-          payload.newStartAt
+          payload.newStartAt,
+          async (reminder) => {
+            await this.sendNotification({
+              userId: reminder.patientUserId,
+              channel: "IN_APP",
+              template: "APPOINTMENT_REMINDER",
+              title: "Upcoming Appointment Reminder",
+              message: `You have an appointment coming up at ${new Date(payload.newStartAt).toLocaleString()}`,
+              payload: { appointmentId: payload.appointmentId, type: reminder.reminderType },
+            });
+          }
         );
 
         await this.sendNotification({
@@ -233,21 +243,26 @@ export class NotificationService {
   }
 
   static async getPreferences(userId: string): Promise<INotificationPreference> {
-    let pref = await NotificationPreference.findOne({
-      userId: new mongoose.Types.ObjectId(userId),
-    });
-
-    if (!pref) {
-      pref = await NotificationPreference.create({
+    const pref = await NotificationPreference.findOneAndUpdate(
+      {
         userId: new mongoose.Types.ObjectId(userId),
-        email: true,
-        inApp: true,
-        sms: true,
-        whatsapp: true,
-      });
-    }
+      },
+      {
+        $setOnInsert: {
+          userId: new mongoose.Types.ObjectId(userId),
+          email: true,
+          inApp: true,
+          sms: true,
+          whatsapp: true,
+        },
+      },
+      {
+        new: true,
+        upsert: true,
+      }
+    );
 
-    return pref;
+    return pref!;
   }
 
   static async updatePreferences(

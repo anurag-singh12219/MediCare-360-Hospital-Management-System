@@ -98,15 +98,18 @@ export const DoctorDetailPage: React.FC = () => {
     void fetchSlots();
   }, [id, selectedDate]);
 
-  const morningSlots = slots.filter((s) => {
-    const hours = new Date(s.startAt).getUTCHours();
-    return hours < 13;
-  });
+  const getIstHour = (iso: string) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      hour12: false,
+    }).formatToParts(new Date(iso));
+    const hourPart = parts.find((p) => p.type === "hour");
+    return hourPart ? parseInt(hourPart.value, 10) : new Date(iso).getHours();
+  };
 
-  const afternoonSlots = slots.filter((s) => {
-    const hours = new Date(s.startAt).getUTCHours();
-    return hours >= 13;
-  });
+  const morningSlots = slots.filter((s) => getIstHour(s.startAt) < 13);
+  const afternoonSlots = slots.filter((s) => getIstHour(s.startAt) >= 13);
 
   const handleProceedBooking = () => {
     if (!selectedSlot || !doctor) return;

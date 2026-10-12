@@ -53,6 +53,9 @@ export const PaymentProviderType = {
   RAZORPAY: "RAZORPAY",
   CASH: "CASH",
   FAKE: "FAKE",
+  UPI: "UPI",
+  CARD: "CARD",
+  OFFLINE: "OFFLINE",
 } as const;
 export type PaymentProviderType = (typeof PaymentProviderType)[keyof typeof PaymentProviderType];
 

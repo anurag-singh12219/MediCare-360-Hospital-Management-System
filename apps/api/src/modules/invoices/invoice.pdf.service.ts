@@ -139,8 +139,8 @@ export class InvoicePdfService {
           .text(`${index + 1}`, 45, currentY + 5)
           .text(item.description, 75, currentY + 5, { width: 235 })
           .text(`${item.quantity}`, 320, currentY + 5, { width: 40, align: "center" })
-          .text(`₹ ${item.unitPrice.toFixed(2)}`, 380, currentY + 5, { width: 80, align: "right" })
-          .text(`₹ ${item.amount.toFixed(2)}`, 470, currentY + 5, { width: 80, align: "right" });
+          .text(`Rs. ${item.unitPrice.toFixed(2)}`, 380, currentY + 5, { width: 80, align: "right" })
+          .text(`Rs. ${item.amount.toFixed(2)}`, 470, currentY + 5, { width: 80, align: "right" });
 
         currentY += 22;
       });
@@ -154,20 +154,20 @@ export class InvoicePdfService {
         .fontSize(9)
         .fillColor("#4b5563")
         .text("Subtotal:", summaryX, currentY)
-        .text(`₹ ${invoice.subtotal.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
+        .text(`Rs. ${invoice.subtotal.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
 
       if (invoice.discount > 0) {
         currentY += 15;
         doc
           .text("Discount:", summaryX, currentY)
-          .text(`- ₹ ${invoice.discount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
+          .text(`- Rs. ${invoice.discount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
       }
 
       if (invoice.taxAmount > 0) {
         currentY += 15;
         doc
           .text(`GST / Taxes (${invoice.taxRate}%):`, summaryX, currentY)
-          .text(`₹ ${invoice.taxAmount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
+          .text(`Rs. ${invoice.taxAmount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
       }
 
       currentY += 18;
@@ -178,7 +178,7 @@ export class InvoicePdfService {
         .fontSize(11)
         .fillColor("#065f46")
         .text("TOTAL AMOUNT:", summaryX, currentY + 2)
-        .text(`₹ ${invoice.total.toFixed(2)}`, 470, currentY + 2, { width: 80, align: "right" });
+        .text(`Rs. ${invoice.total.toFixed(2)}`, 470, currentY + 2, { width: 80, align: "right" });
 
       // QR Code & Verification Block
       const qrY = Math.max(currentY + 50, 650);

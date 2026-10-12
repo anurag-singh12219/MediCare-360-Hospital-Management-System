@@ -49,9 +49,11 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // If the failed request was login, register, or refresh itself, do not loop
+    // If the failed request was login, register, logout, or refresh itself, do not loop
     if (
       originalRequest.url?.includes("/auth/login") ||
+      originalRequest.url?.includes("/auth/register") ||
+      originalRequest.url?.includes("/auth/logout") ||
       originalRequest.url?.includes("/auth/refresh")
     ) {
       return Promise.reject(error);

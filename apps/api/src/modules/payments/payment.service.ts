@@ -104,111 +104,118 @@ export class PaymentService {
       throw AppError.badRequest("Invalid webhook signature verification failed");
     }
 
-    // 2. Prevent replay attacks via ProcessedWebhook uniqueness
-    const alreadyProcessed = await ProcessedWebhook.findOne({ eventId: eventData.id });
-    if (alreadyProcessed) {
-      return { received: true, alreadyProcessed: true };
+    // 2. Claim eventId upfront to prevent concurrent replay attacks
+    try {
+      await ProcessedWebhook.create({
+        eventId: eventData.id,
+        eventType: eventData.event,
+      });
+    } catch (err: any) {
+      if (err.code === 11000 || err.message?.includes("E11000")) {
+        return { received: true, alreadyProcessed: true };
+      }
+      throw err;
     }
 
-    // 3. Process event types
-    if (eventData.event === "payment.captured") {
-      const pEntity = eventData.payload?.payment?.entity;
-      if (pEntity) {
-        const payment = await Payment.findOne({
-          $or: [{ razorpayOrderId: pEntity.order_id }, { razorpayPaymentId: pEntity.id }],
-        });
+    try {
+      // 3. Process event types
+      if (eventData.event === "payment.captured") {
+        const pEntity = eventData.payload?.payment?.entity;
+        if (pEntity) {
+          const payment = await Payment.findOne({
+            $or: [{ razorpayOrderId: pEntity.order_id }, { razorpayPaymentId: pEntity.id }],
+          });
 
-        if (payment) {
-          payment.status = PaymentStatus.COMPLETED;
-          payment.razorpayPaymentId = pEntity.id;
-          await payment.save();
+          if (payment) {
+            payment.status = PaymentStatus.COMPLETED;
+            payment.razorpayPaymentId = pEntity.id;
+            await payment.save();
 
-          if (payment.appointmentId) {
-            const appt = await Appointment.findById(payment.appointmentId);
-            if (appt) {
-              if (appt.status === AppointmentStatus.HELD) {
-                appt.status = AppointmentStatus.BOOKED;
-                appt.holdExpiresAt = null;
-                await appt.save();
-                await InvoiceService.createInvoiceForAppointment(
-                  appt._id.toString(),
-                  payment._id.toString()
-                );
-              } else if (appt.status === AppointmentStatus.CANCELLED) {
-                // RACE CONDITION RESOLUTION:
-                // Payment was captured late after hold expired/cancelled.
-                // Check if slot was re-booked by another patient
-                const conflict = await Appointment.findOne({
-                  _id: { $ne: appt._id },
-                  doctorId: appt.doctorId,
-                  startAt: appt.startAt,
-                  status: {
-                    $in: [
-                      AppointmentStatus.HELD,
-                      AppointmentStatus.BOOKED,
-                      AppointmentStatus.CHECKED_IN,
-                      AppointmentStatus.IN_CONSULT,
-                    ],
-                  },
-                });
-
-                if (conflict) {
-                  // Slot was already taken! Automatically issue 100% refund
-                  const amountToRefund = payment.amount;
-                  await PaymentGatewayService.refundPayment(pEntity.id, amountToRefund);
-                  payment.status = PaymentStatus.REFUNDED;
-                  payment.metadata = {
-                    raceResolved: "AUTOMATIC_REFUND_SLOT_TAKEN",
-                    note: "Slot hold expired and was re-booked before payment captured",
-                  };
-                  await payment.save();
-                } else {
-                  // Slot is still free! Re-activate appointment to BOOKED
+            if (payment.appointmentId) {
+              const appt = await Appointment.findById(payment.appointmentId);
+              if (appt) {
+                if (appt.status === AppointmentStatus.HELD) {
                   appt.status = AppointmentStatus.BOOKED;
                   appt.holdExpiresAt = null;
-                  appt.cancellationReason = null;
-                  appt.cancelledAt = null;
                   await appt.save();
                   await InvoiceService.createInvoiceForAppointment(
                     appt._id.toString(),
                     payment._id.toString()
                   );
+                } else if (appt.status === AppointmentStatus.CANCELLED) {
+                  // RACE CONDITION RESOLUTION:
+                  // Payment was captured late after hold expired/cancelled.
+                  // Check if slot was re-booked by another patient
+                  const conflict = await Appointment.findOne({
+                    _id: { $ne: appt._id },
+                    doctorId: appt.doctorId,
+                    startAt: appt.startAt,
+                    status: {
+                      $in: [
+                        AppointmentStatus.HELD,
+                        AppointmentStatus.BOOKED,
+                        AppointmentStatus.CHECKED_IN,
+                        AppointmentStatus.IN_CONSULT,
+                      ],
+                    },
+                  });
+
+                  if (conflict) {
+                    // Slot was already taken! Automatically issue 100% refund
+                    const amountToRefund = payment.amount;
+                    await PaymentGatewayService.refundPayment(pEntity.id, amountToRefund);
+                    payment.status = PaymentStatus.REFUNDED;
+                    payment.metadata = {
+                      raceResolved: "AUTOMATIC_REFUND_SLOT_TAKEN",
+                      note: "Slot hold expired and was re-booked before payment captured",
+                    };
+                    await payment.save();
+                  } else {
+                    // Slot is still free! Re-activate appointment to BOOKED
+                    appt.status = AppointmentStatus.BOOKED;
+                    appt.holdExpiresAt = null;
+                    appt.cancellationReason = null;
+                    appt.cancelledAt = null;
+                    await appt.save();
+                    await InvoiceService.createInvoiceForAppointment(
+                      appt._id.toString(),
+                      payment._id.toString()
+                    );
+                  }
                 }
               }
             }
           }
         }
+      } else if (eventData.event === "payment.failed") {
+        const pEntity = eventData.payload?.payment?.entity;
+        if (pEntity) {
+          await Payment.updateOne(
+            { razorpayOrderId: pEntity.order_id },
+            { status: PaymentStatus.FAILED }
+          );
+        }
+      } else if (eventData.event === "refund.processed") {
+        const rEntity = eventData.payload?.refund?.entity;
+        if (rEntity) {
+          await Payment.updateOne(
+            { razorpayPaymentId: rEntity.payment_id },
+            {
+              status: PaymentStatus.REFUNDED,
+              refundId: rEntity.id,
+              refundAmount: rEntity.amount ? Math.round(rEntity.amount / 100) : undefined,
+              refundedAt: new Date(),
+            }
+          );
+        }
       }
-    } else if (eventData.event === "payment.failed") {
-      const pEntity = eventData.payload?.payment?.entity;
-      if (pEntity) {
-        await Payment.updateOne(
-          { razorpayOrderId: pEntity.order_id },
-          { status: PaymentStatus.FAILED }
-        );
-      }
-    } else if (eventData.event === "refund.processed") {
-      const rEntity = eventData.payload?.refund?.entity;
-      if (rEntity) {
-        await Payment.updateOne(
-          { razorpayPaymentId: rEntity.payment_id },
-          {
-            status: PaymentStatus.REFUNDED,
-            refundId: rEntity.id,
-            refundAmount: rEntity.amount ? Math.round(rEntity.amount / 100) : undefined,
-            refundedAt: new Date(),
-          }
-        );
-      }
+
+      return { received: true };
+    } catch (error) {
+      // If processing fails, delete the claim before propagating the failure so Razorpay can retry
+      await ProcessedWebhook.deleteOne({ eventId: eventData.id }).catch(() => {});
+      throw error;
     }
-
-    // 4. Record event as processed
-    await ProcessedWebhook.create({
-      eventId: eventData.id,
-      eventType: eventData.event,
-    });
-
-    return { received: true };
   }
 
   /**

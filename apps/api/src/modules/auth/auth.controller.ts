@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { AuthService } from "./auth.service.js";
 import { env } from "../../config/env.js";
 import { User } from "../users/user.model.js";
+import { Patient } from "../patients/patient.model.js";
+import { UserRole } from "@medicare360/shared";
 import { AppError } from "../../common/errors/AppError.js";
 
 const REFRESH_COOKIE_NAME = "refreshToken";
@@ -120,9 +122,14 @@ export class AuthController {
       const user = await User.findById(req.user.userId);
       if (!user) throw AppError.notFound("User not found");
 
+      let patient = null;
+      if (user.role === UserRole.PATIENT) {
+        patient = await Patient.findOne({ userId: user._id });
+      }
+
       res.status(200).json({
         success: true,
-        data: { user },
+        data: { user, patient },
       });
     } catch (error) {
       next(error);

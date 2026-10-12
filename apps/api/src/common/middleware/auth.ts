@@ -3,6 +3,8 @@ import { AppError } from "../errors/AppError.js";
 import { verifyAccessToken, AccessTokenPayload } from "../../modules/auth/token.util.js";
 import { UserRole } from "@medicare360/shared";
 
+import { User } from "../../modules/users/user.model.js";
+
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
@@ -12,23 +14,30 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw AppError.unauthorized("Authentication token required");
+    return next(AppError.unauthorized("Authentication token required"));
   }
 
   const token = authHeader.split(" ")[1];
   if (!token) {
-    throw AppError.unauthorized("Authentication token required");
+    return next(AppError.unauthorized("Authentication token required"));
   }
 
   try {
     const payload = verifyAccessToken(token);
+    const user = await User.findById(payload.userId).select("status");
+    if (!user || user.status === "SUSPENDED") {
+      return next(AppError.unauthorized("Account is suspended or invalid"));
+    }
     req.user = payload;
     next();
-  } catch {
-    throw AppError.unauthorized("Invalid or expired authentication token");
+  } catch (err) {
+    if (err instanceof AppError) {
+      return next(err);
+    }
+    return next(AppError.unauthorized("Invalid or expired authentication token"));
   }
 }
 

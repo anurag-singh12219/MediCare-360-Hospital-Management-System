@@ -156,7 +156,7 @@ describe("Phase 8: Staff & Clinical Portals UI Components", () => {
     expect(screen.getAllByText(/Queue/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Consultation/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Availability/i)).toBeInTheDocument();
-    expect(screen.getByText(/Earnings/i)).toBeInTheDocument();
+    expect(screen.getByText(/OPD REVENUE/i)).toBeInTheDocument();
   });
 
   it("renders AdminDashboardPage with staff management, IPD beds, and compliance audit trail", async () => {

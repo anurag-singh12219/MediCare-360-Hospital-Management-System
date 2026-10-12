@@ -27,13 +27,14 @@ export class EncounterService {
       throw AppError.forbidden("You can only start consultations for your own appointments");
     }
 
-    if (appointment.status === "CANCELLED" || appointment.status === "NO_SHOW") {
+    if (appointment.status === "IN_CONSULT") {
+      // Preserve existing IN_CONSULT status without saving or reopening
+    } else if (appointment.status === "BOOKED" || appointment.status === "CHECKED_IN") {
+      appointment.status = "IN_CONSULT";
+      await appointment.save();
+    } else {
       throw AppError.badRequest(`Cannot start consultation on a ${appointment.status} appointment`);
     }
-
-    // Move appointment status to IN_CONSULT
-    appointment.status = "IN_CONSULT";
-    await appointment.save();
 
     let encounter = await Encounter.findOne({ appointmentId: appointment._id });
     if (!encounter) {
@@ -78,6 +79,10 @@ export class EncounterService {
 
     if (encounter.doctorId.toString() !== doctor._id.toString()) {
       throw AppError.forbidden("You can only edit your own clinical encounters");
+    }
+
+    if (encounter.status === "COMPLETED") {
+      throw AppError.badRequest("Cannot modify a completed encounter");
     }
 
     if (data.vitals !== undefined) {
@@ -145,7 +150,10 @@ export class EncounterService {
       if (!doctor) {
         throw AppError.notFound("Doctor profile not found");
       }
-      if (encounter.doctorId.toString() !== doctor._id.toString()) {
+      const ownerDoctorId = (encounter.doctorId as any)?._id
+        ? (encounter.doctorId as any)._id.toString()
+        : encounter.doctorId.toString();
+      if (ownerDoctorId !== doctor._id.toString()) {
         const accessResult = await ConsentService.checkDoctorAccess(
           doctor._id,
           encounter.patientId

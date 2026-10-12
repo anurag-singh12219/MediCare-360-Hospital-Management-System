@@ -11,6 +11,7 @@ import { Medicine, Interaction } from "./medicine.model.js";
 import { Patient } from "../patients/patient.model.js";
 import { Doctor } from "../doctors/doctor.model.js";
 import { ConsentService } from "./consent.service.js";
+import { escapeRegex } from "./clinical.service.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { AuditService } from "../audit/audit.service.js";
 import { CreatePrescriptionInput } from "@medicare360/shared";
@@ -31,10 +32,11 @@ export class PrescriptionService {
         med = await Medicine.findById(item.medicineId);
       }
       if (!med && item.name) {
+        const escaped = escapeRegex(item.name.trim());
         med = await Medicine.findOne({
           $or: [
-            { name: { $regex: `^${item.name.trim()}$`, $options: "i" } },
-            { genericName: { $regex: `^${item.name.trim()}$`, $options: "i" } },
+            { name: { $regex: `^${escaped}$`, $options: "i" } },
+            { genericName: { $regex: `^${escaped}$`, $options: "i" } },
           ],
         });
       }
@@ -59,17 +61,18 @@ export class PrescriptionService {
 
       for (const allergy of allergies) {
         if (!allergy) continue;
+        const hasName = name.length > 0;
+        const hasGeneric = generic.length > 0;
+        const hasDrugClass = drugClass.length > 0;
+
         const isMatch =
-          name.includes(allergy) ||
-          allergy.includes(name) ||
-          generic.includes(allergy) ||
-          allergy.includes(generic) ||
-          drugClass.includes(allergy) ||
-          allergy.includes(drugClass) ||
+          (hasName && (name.includes(allergy) || allergy.includes(name))) ||
+          (hasGeneric && (generic.includes(allergy) || allergy.includes(generic))) ||
+          (hasDrugClass && (drugClass.includes(allergy) || allergy.includes(drugClass))) ||
           (allergy.includes("penicillin") &&
-            (name.includes("amoxicillin") ||
-              generic.includes("amoxicillin") ||
-              drugClass.includes("penicillin")));
+            ((hasName && name.includes("amoxicillin")) ||
+              (hasGeneric && generic.includes("amoxicillin")) ||
+              (hasDrugClass && drugClass.includes("penicillin"))));
 
         if (isMatch) {
           warnings.push({

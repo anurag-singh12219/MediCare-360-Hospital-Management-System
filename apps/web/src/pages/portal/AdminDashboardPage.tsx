@@ -1060,12 +1060,13 @@ export const AdminDashboardPage: React.FC = () => {
                       required
                       className="input"
                       value={settings.gstPercentage}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
                         setSettings({
                           ...settings,
-                          gstPercentage: parseFloat(e.target.value) || 18,
-                        })
-                      }
+                          gstPercentage: Number.isNaN(val) ? 18 : val,
+                        });
+                      }}
                     />
                   </div>
 
@@ -1084,12 +1085,13 @@ export const AdminDashboardPage: React.FC = () => {
                       required
                       className="input"
                       value={settings.cancellationRefundCutoffHours}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
                         setSettings({
                           ...settings,
-                          cancellationRefundCutoffHours: parseInt(e.target.value, 10) || 24,
-                        })
-                      }
+                          cancellationRefundCutoffHours: Number.isNaN(val) ? 24 : val,
+                        });
+                      }}
                     />
                   </div>
                 </div>

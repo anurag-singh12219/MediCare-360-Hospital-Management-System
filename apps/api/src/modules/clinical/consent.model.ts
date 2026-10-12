@@ -29,7 +29,8 @@ const ConsentSchema = new Schema<IConsent>(
     accessCode: {
       type: String,
       default: null,
-      index: true,
+      unique: true,
+      sparse: true,
       trim: true,
     },
     recordIds: {

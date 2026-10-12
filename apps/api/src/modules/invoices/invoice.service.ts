@@ -105,26 +105,42 @@ export class InvoiceService {
       }
     }
 
-    const invoiceNumber = await CounterService.getNextInvoiceNumber();
-    const invoice = await Invoice.create({
-      invoiceNumber,
-      patientId: appointment.patientId,
-      doctorId: appointment.doctorId,
-      appointmentId: appointment._id,
-      lineItems,
-      subtotal: fee,
-      taxRate: 0, // Healthcare consultations are exempt from GST under Indian Tax Laws
-      taxAmount: 0,
-      discount: 0,
-      total: fee,
-      currency: "INR",
-      status: isPaid ? InvoiceStatus.PAID : InvoiceStatus.ISSUED,
-      paymentId: paymentObjectId,
-      issuedAt: new Date(),
-      paidAt: isPaid ? new Date() : null,
-    });
+    try {
+      const invoiceNumber = await CounterService.getNextInvoiceNumber();
+      const invoice = await Invoice.create({
+        invoiceNumber,
+        patientId: appointment.patientId,
+        doctorId: appointment.doctorId,
+        appointmentId: appointment._id,
+        lineItems,
+        subtotal: fee,
+        taxRate: 0, // Healthcare consultations are exempt from GST under Indian Tax Laws
+        taxAmount: 0,
+        discount: 0,
+        total: fee,
+        currency: "INR",
+        status: isPaid ? InvoiceStatus.PAID : InvoiceStatus.ISSUED,
+        paymentId: paymentObjectId,
+        issuedAt: new Date(),
+        paidAt: isPaid ? new Date() : null,
+      });
 
-    return invoice;
+      return invoice;
+    } catch (error: unknown) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
+        const existing = await Invoice.findOne({ appointmentId: appointment._id });
+        if (existing) {
+          if (paymentId && existing.status !== InvoiceStatus.PAID) {
+            existing.status = InvoiceStatus.PAID;
+            existing.paymentId = new mongoose.Types.ObjectId(paymentId);
+            existing.paidAt = new Date();
+            await existing.save();
+          }
+          return existing;
+        }
+      }
+      throw error;
+    }
   }
 
   /**

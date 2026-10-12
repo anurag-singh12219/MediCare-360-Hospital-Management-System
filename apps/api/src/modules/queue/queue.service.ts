@@ -61,19 +61,27 @@ export class QueueService {
   static async callNext(doctorId: string, _doctorUserId: string): Promise<IQueueTicket | null> {
     const todayStr = new Date().toISOString().split("T")[0]!;
 
-    const nextTicket = await QueueTicket.findOne({
-      doctorId,
-      date: todayStr,
-      status: "WAITING",
-    }).sort({ tokenNumber: 1 });
+    const nextTicket = await QueueTicket.findOneAndUpdate(
+      {
+        doctorId,
+        date: todayStr,
+        status: "WAITING",
+      },
+      {
+        $set: {
+          status: "CALLED",
+          calledAt: new Date(),
+        },
+      },
+      {
+        sort: { tokenNumber: 1 },
+        new: true,
+      }
+    );
 
     if (!nextTicket) {
       return null;
     }
-
-    nextTicket.status = "CALLED";
-    nextTicket.calledAt = new Date();
-    await nextTicket.save();
 
     eventBus.emitEvent("queue.called", {
       ticketId: nextTicket._id.toString(),

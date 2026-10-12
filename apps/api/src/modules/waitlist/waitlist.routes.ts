@@ -1,8 +1,8 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { WaitlistService } from "./waitlist.service.js";
-import { requireAuth } from "../../common/middleware/auth.js";
+import { requireAuth, requireRole } from "../../common/middleware/auth.js";
 import { validate } from "../../common/middleware/validate.js";
-import { JoinWaitlistInputSchema } from "@medicare360/shared";
+import { JoinWaitlistInputSchema, UserRole } from "@medicare360/shared";
 import { AppError } from "../../common/errors/AppError.js";
 
 const router: Router = Router();
@@ -25,7 +25,11 @@ router.post(
   }
 );
 
-router.get("/doctor/:doctorId", async (req: Request, res: Response, next: NextFunction) => {
+router.get(
+  "/doctor/:doctorId",
+  requireAuth,
+  requireRole(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ADMIN),
+  async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { date } = req.query;
     if (!date || typeof date !== "string") {

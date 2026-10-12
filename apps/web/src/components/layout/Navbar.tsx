@@ -32,7 +32,17 @@ export const Navbar: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   useEffect(() => {
-    const isDark = document.documentElement.classList.contains("dark");
+    const savedTheme = localStorage.getItem("medicare_theme");
+    let isDark = false;
+    if (savedTheme === "dark") {
+      document.documentElement.classList.add("dark");
+      isDark = true;
+    } else if (savedTheme === "light") {
+      document.documentElement.classList.remove("dark");
+      isDark = false;
+    } else {
+      isDark = document.documentElement.classList.contains("dark");
+    }
     setIsDarkMode(isDark);
   }, []);
 

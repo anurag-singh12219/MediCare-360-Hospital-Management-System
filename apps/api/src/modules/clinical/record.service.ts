@@ -3,7 +3,7 @@ import { MedicalRecord, IMedicalRecord } from "./record.model.js";
 import { Encounter } from "./encounter.model.js";
 import { Prescription } from "./prescription.model.js";
 import { Appointment } from "../appointments/appointment.model.js";
-import { Patient } from "../patients/patient.model.js";
+import { Patient, IPatient } from "../patients/patient.model.js";
 import { Doctor } from "../doctors/doctor.model.js";
 import { ConsentService } from "./consent.service.js";
 import { AppError } from "../../common/errors/AppError.js";
@@ -29,8 +29,23 @@ export class RecordService {
       throw AppError.notFound("Patient not found");
     }
 
-    if (requestingUser.role === "PATIENT" && patient.userId.toString() !== requestingUser.id) {
-      throw AppError.forbidden("You can only upload records for your own profile");
+    if (requestingUser.role === "PATIENT") {
+      if (patient.userId.toString() !== requestingUser.id) {
+        throw AppError.forbidden("You can only upload records for your own profile");
+      }
+    } else if (requestingUser.role === "DOCTOR") {
+      const doctor = await Doctor.findOne({ userId: requestingUser.id });
+      if (!doctor) {
+        throw AppError.forbidden("Doctor profile not found");
+      }
+      const accessResult = await ConsentService.checkDoctorAccess(doctor._id, patient._id);
+      if (!accessResult.hasAccess) {
+        throw AppError.forbidden(
+          "Access denied. You do not have an active appointment or valid consent grant for this patient."
+        );
+      }
+    } else if (requestingUser.role !== "ADMIN") {
+      throw AppError.forbidden("You are not authorized to upload records for this patient");
     }
 
     const record = await MedicalRecord.create({
@@ -76,12 +91,18 @@ export class RecordService {
     };
     timeline: TimelineItem[];
   }> {
-    const patient = await Patient.findById(patientId);
+    let patient: IPatient | null = null;
+    if (patientId === "me") {
+      patient = await Patient.findOne({ userId: requestingUser.id });
+    } else if (mongoose.Types.ObjectId.isValid(patientId)) {
+      patient = await Patient.findById(patientId);
+    }
     if (!patient) {
       throw AppError.notFound("Patient not found");
     }
 
-    // Access control
+    // Access control & active consent record scoping
+    let activeConsentRecordIds: mongoose.Types.ObjectId[] | null = null;
     if (requestingUser.role === "PATIENT") {
       if (patient.userId.toString() !== requestingUser.id) {
         throw AppError.forbidden("You cannot access another patient's medical timeline");
@@ -97,22 +118,43 @@ export class RecordService {
           "Access denied. You do not have an active appointment or valid consent grant for this patient."
         );
       }
+      if (accessResult.reason === "ACTIVE_CONSENT" && accessResult.consent) {
+        // When consent grants access, use accessResult.consent.recordIds:
+        // - If non-empty, only those specific medical records are accessible,
+        //   and appointments, encounters, and prescriptions are omitted.
+        // - If recordIds is empty, it indicates general/unrestricted consent to all patient records.
+        if (accessResult.consent.recordIds && accessResult.consent.recordIds.length > 0) {
+          activeConsentRecordIds = accessResult.consent.recordIds;
+        }
+      }
     } else if (requestingUser.role !== "ADMIN") {
       throw AppError.forbidden("Access denied to patient medical records");
     }
 
+    const isRestrictedConsent = activeConsentRecordIds !== null && activeConsentRecordIds.length > 0;
+    const recordFilter: Record<string, unknown> = { patientId: patient._id };
+    if (isRestrictedConsent && activeConsentRecordIds) {
+      recordFilter._id = { $in: activeConsentRecordIds };
+    }
+
     // Parallel fetch of clinical records
     const [appointments, encounters, prescriptions, records] = await Promise.all([
-      Appointment.find({ patientId: patient._id })
-        .populate("doctorId", "specialization")
-        .sort({ startAt: -1 }),
-      Encounter.find({ patientId: patient._id })
-        .populate("doctorId", "specialization")
-        .sort({ createdAt: -1 }),
-      Prescription.find({ patientId: patient._id })
-        .populate("doctorId", "specialization")
-        .sort({ createdAt: -1 }),
-      MedicalRecord.find({ patientId: patient._id }).sort({ createdAt: -1 }),
+      isRestrictedConsent
+        ? Promise.resolve([])
+        : Appointment.find({ patientId: patient._id })
+            .populate("doctorId", "specialization")
+            .sort({ startAt: -1 }),
+      isRestrictedConsent
+        ? Promise.resolve([])
+        : Encounter.find({ patientId: patient._id })
+            .populate("doctorId", "specialization")
+            .sort({ createdAt: -1 }),
+      isRestrictedConsent
+        ? Promise.resolve([])
+        : Prescription.find({ patientId: patient._id })
+            .populate("doctorId", "specialization")
+            .sort({ createdAt: -1 }),
+      MedicalRecord.find(recordFilter).sort({ createdAt: -1 }),
     ]);
 
     const timeline: TimelineItem[] = [];

@@ -37,6 +37,26 @@ export class AppointmentController {
     }
   }
 
+  static async confirmPayAtCounter(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthorized();
+      const appointment = await AppointmentService.confirmPayAtCounter(
+        req.params.id as string,
+        req.user.userId
+      );
+      res.status(200).json({
+        success: true,
+        data: { appointment },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async createWalkin(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) throw AppError.unauthorized();

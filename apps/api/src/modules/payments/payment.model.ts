@@ -66,7 +66,8 @@ const PaymentSchema = new Schema<IPayment>(
     razorpayPaymentId: {
       type: String,
       default: null,
-      index: true,
+      unique: true,
+      sparse: true,
     },
     razorpaySignature: {
       type: String,

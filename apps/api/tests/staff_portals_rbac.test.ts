@@ -368,7 +368,7 @@ describe("Phase 8: Staff & Clinical Portals, Bed Management & RBAC Boundaries", 
         action: "BED_STATUS_UPDATED",
         resourceId: targetBed._id.toString(),
       });
-      expect(audit).toBeDefined();
+      expect(audit).not.toBeNull();
     });
 
     it("allows admin to suspend a user and updates user status", async () => {

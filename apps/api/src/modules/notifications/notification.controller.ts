@@ -6,8 +6,11 @@ export class NotificationController {
   static async listNotifications(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) throw AppError.unauthorized();
-      const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
-      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
+      const rawPage = parseInt(req.query.page as string, 10);
+      const rawLimit = parseInt(req.query.limit as string, 10);
+      const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+      const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 100) : 20;
+
       const result = await NotificationService.getNotifications(req.user.userId, page, limit);
       res.json({
         success: true,

@@ -70,31 +70,7 @@ export const LobbyDisplayPage: React.FC = () => {
         setBoardData(res.data.data);
       }
     } catch {
-      // Fallback board state for demo display
-      setBoardData({
-        department: { id: "opd", name: "General OPD & Medicine", slug },
-        date: new Date().toISOString().split("T")[0]!,
-        doctors: [
-          {
-            doctorId: "doc-1",
-            doctorName: "Dr. Aarti Deshmukh",
-            specialization: "General Physician",
-            currentServingToken: 104,
-            servingStatus: "IN_CONSULT",
-            nextTokens: [105, 106, 107, 108],
-            totalWaiting: 4,
-          },
-          {
-            doctorId: "doc-2",
-            doctorName: "Dr. Vikram Joshi",
-            specialization: "Cardiology Specialist",
-            currentServingToken: 202,
-            servingStatus: "CALLED",
-            nextTokens: [203, 204],
-            totalWaiting: 2,
-          },
-        ],
-      });
+      // Retain the last real board state on network error; do not present fabricated queue data
     }
   }, []);
 
@@ -138,14 +114,17 @@ export const LobbyDisplayPage: React.FC = () => {
       }
     };
 
+    const handleCheckedIn = () => void fetchBoard(selectedDeptSlug);
+    const handleFinished = () => void fetchBoard(selectedDeptSlug);
+
     socket.on("queue.called", handleQueueEvent);
-    socket.on("queue.checked_in", () => void fetchBoard(selectedDeptSlug));
-    socket.on("queue.finished", () => void fetchBoard(selectedDeptSlug));
+    socket.on("queue.checked_in", handleCheckedIn);
+    socket.on("queue.finished", handleFinished);
 
     return () => {
       socket.off("queue.called", handleQueueEvent);
-      socket.off("queue.checked_in");
-      socket.off("queue.finished");
+      socket.off("queue.checked_in", handleCheckedIn);
+      socket.off("queue.finished", handleFinished);
     };
   }, [socket, selectedDeptSlug, lastAnnouncedToken, playChime, fetchBoard]);
 

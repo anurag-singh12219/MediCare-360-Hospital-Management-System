@@ -108,7 +108,19 @@ async function main(): Promise<void> {
     console.info(
       ` - Slot Generator Throughput:    ${slotResult.requests.average.toFixed(0)} req/sec (p99: ${slotResult.latency.p99} ms)`
     );
-    console.info(` - Zero Socket Errors across all 50 concurrent client connections`);
+    const totalErrors =
+      healthResult.errors +
+      healthResult.timeouts +
+      healthResult.non2xx +
+      catalogResult.errors +
+      catalogResult.timeouts +
+      catalogResult.non2xx +
+      slotResult.errors +
+      slotResult.timeouts +
+      slotResult.non2xx;
+    console.info(
+      ` - ${totalErrors === 0 ? "Zero" : totalErrors} Socket/HTTP Errors across concurrent client connections (errors: ${slotResult.errors}, timeouts: ${slotResult.timeouts}, non2xx: ${slotResult.non2xx})`
+    );
     console.info(`============================================================\n`);
   } finally {
     if (server) {

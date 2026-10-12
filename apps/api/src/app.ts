@@ -42,7 +42,14 @@ export function createApp(): Express {
     })
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: "10mb" }));
+  app.use(
+    express.json({
+      limit: "10mb",
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(correlationIdMiddleware);
   app.use(metricsMiddleware);
@@ -61,6 +68,7 @@ export function createApp(): Express {
   apiV1Router.use("/doctors", doctorRoutes);
   apiV1Router.use("/packages", packageRoutes);
   apiV1Router.use("/clinical", clinicalRoutes);
+  apiV1Router.use("/patients", clinicalRoutes);
   apiV1Router.use("/appointments", appointmentRoutes);
   apiV1Router.use("/payments", paymentRoutes);
   apiV1Router.use("/waitlist", waitlistRoutes);

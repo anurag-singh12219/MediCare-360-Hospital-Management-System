@@ -1,6 +1,6 @@
 import { Medicine, Interaction } from "./medicine.model.js";
 
-function escapeRegex(text: string): string {
+export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 

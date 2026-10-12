@@ -109,6 +109,7 @@ async function runLargeSeed() {
 
   const nowMs = Date.now();
   const oneYearMs = 365 * 24 * 3600 * 1000;
+  const tokenCounters = new Map<string, number>();
 
   for (let b = 0; b < totalBatches; b++) {
     const currentBatchSize = Math.min(batchSize, targetCount - b * batchSize);
@@ -169,12 +170,17 @@ async function runLargeSeed() {
           updatedAt: startAt,
         });
 
+        const dateStr = startAt.toISOString().slice(0, 10);
+        const dateKey = `${doc._id.toString()}_${dateStr}`;
+        const tokenNumber = (tokenCounters.get(dateKey) || 0) + 1;
+        tokenCounters.set(dateKey, tokenNumber);
+
         queueTicketDocs.push({
           appointmentId: apptId,
           doctorId: doc._id,
           patientId: pat._id,
-          date: startAt.toISOString().slice(0, 10),
-          tokenNumber: (i % 50) + 1,
+          date: dateStr,
+          tokenNumber,
           status: "DONE",
           calledAt: new Date(startAt.getTime() + 15 * 60000),
           startedAt: new Date(startAt.getTime() + 16 * 60000),

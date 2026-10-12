@@ -63,7 +63,6 @@ const InvoiceSchema = new Schema<IInvoice>(
       type: Schema.Types.ObjectId,
       ref: "Appointment",
       default: null,
-      index: true,
     },
     lineItems: {
       type: [InvoiceLineItemSchema],
@@ -141,5 +140,12 @@ const InvoiceSchema = new Schema<IInvoice>(
 // Compound indexes for fast patient & date lookups
 InvoiceSchema.index({ patientId: 1, createdAt: -1 });
 InvoiceSchema.index({ status: 1, createdAt: -1 });
+InvoiceSchema.index(
+  { appointmentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { appointmentId: { $type: "objectId" } },
+  }
+);
 
 export const Invoice = mongoose.model<IInvoice>("Invoice", InvoiceSchema);

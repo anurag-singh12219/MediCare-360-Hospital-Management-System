@@ -131,6 +131,11 @@ router.get(
   ClinicalController.getPatientConsents
 );
 
-router.get("/consents/view", ClinicalController.viewConsentCode);
+router.get(
+  "/consents/view",
+  requireAuth,
+  requireRole(UserRole.DOCTOR),
+  ClinicalController.viewConsentCode
+);
 
 export default router;

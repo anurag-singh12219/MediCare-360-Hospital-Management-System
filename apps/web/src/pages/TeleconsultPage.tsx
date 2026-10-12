@@ -149,6 +149,21 @@ export const TeleconsultPage: React.FC = () => {
           }
         };
 
+        const candidateQueue: RTCIceCandidateInit[] = [];
+
+        const drainCandidateQueue = async () => {
+          while (candidateQueue.length > 0) {
+            const candidate = candidateQueue.shift();
+            if (candidate) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              } catch {
+                // Ignore candidate errors
+              }
+            }
+          }
+        };
+
         // Socket Events
         socket.on("tele:peer_joined", async () => {
           setCallStatus("CONNECTED");
@@ -164,6 +179,7 @@ export const TeleconsultPage: React.FC = () => {
         socket.on("tele:offer", async (data: { sdp: RTCSessionDescriptionInit }) => {
           setCallStatus("CONNECTED");
           await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await drainCandidateQueue();
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           socket.emit("tele:answer", {
@@ -174,13 +190,18 @@ export const TeleconsultPage: React.FC = () => {
 
         socket.on("tele:answer", async (data: { sdp: RTCSessionDescriptionInit }) => {
           await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await drainCandidateQueue();
         });
 
         socket.on("tele:ice_candidate", async (data: { candidate: RTCIceCandidateInit }) => {
-          try {
-            await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-          } catch {
-            // Ignore candidate timing mismatch
+          if (!pc.remoteDescription) {
+            candidateQueue.push(data.candidate);
+          } else {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+            } catch {
+              // Ignore candidate timing mismatch
+            }
           }
         });
 
@@ -262,11 +283,19 @@ export const TeleconsultPage: React.FC = () => {
   };
 
   const handleSaveNotes = async () => {
+    if (!appointmentId || !clinicalNotes.trim()) return;
     setIsSavingNotes(true);
     try {
-      // Notes recorded during teleconsultation session
-      setNotesSaved(true);
-      setTimeout(() => setNotesSaved(false), 3000);
+      const startRes = await apiClient.post("/clinical/encounters/start", { appointmentId });
+      const encId = startRes.data?.data?._id || startRes.data?.data?.id;
+      if (encId) {
+        await apiClient.put(`/clinical/encounters/${encId}`, { notes: clinicalNotes });
+        setNotesSaved(true);
+        setTimeout(() => setNotesSaved(false), 3000);
+      }
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      alert(axiosErr.response?.data?.error?.message || "Failed to persist consultation notes.");
     } finally {
       setIsSavingNotes(false);
     }

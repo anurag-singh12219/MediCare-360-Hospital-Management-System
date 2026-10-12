@@ -4,6 +4,7 @@ import { PrescriptionService } from "./prescription.service.js";
 import { PrescriptionPdfService } from "./prescription.pdf.service.js";
 import { RecordService } from "./record.service.js";
 import { ConsentService } from "./consent.service.js";
+import { Doctor } from "../doctors/doctor.model.js";
 import { AppError } from "../../common/errors/AppError.js";
 
 export class ClinicalController {
@@ -187,13 +188,19 @@ export class ClinicalController {
 
   static async viewConsentCode(req: Request, res: Response, next: NextFunction) {
     try {
+      if (!req.user) throw AppError.unauthorized();
       const code = req.query.code as string;
       if (!code) {
         throw AppError.badRequest("Access code query parameter is required");
       }
+      const doctor = await Doctor.findOne({ userId: req.user.userId });
+      if (!doctor) {
+        throw AppError.forbidden("Doctor profile not found");
+      }
       const consent = await ConsentService.validateAccessCode(code, {
-        actorId: req.user?.userId,
-        role: req.user?.role,
+        actorId: req.user.userId,
+        role: req.user.role,
+        doctorId: doctor._id.toString(),
         ip: req.ip,
         userAgent: req.headers["user-agent"],
       });

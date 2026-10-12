@@ -9,15 +9,24 @@ import { SlotService } from "../availability/slot.service.js";
 import { PaymentGatewayService } from "../../config/razorpay.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { InvoiceService } from "../invoices/invoice.service.js";
+import { User } from "../users/user.model.js";
+import { IPayment } from "../payments/payment.model.js";
 import {
   AppointmentStatus,
   AppointmentSource,
   PaymentStatus,
   PaymentProviderType,
+  UserRole,
   HoldSlotInput,
   ConfirmOnlineBookingInput,
   WalkinBookingInput,
 } from "@medicare360/shared";
+
+function getIstDateStr(date: Date): string {
+  const istMs = date.getTime() + 330 * 60 * 1000;
+  const istDate = new Date(istMs);
+  return `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, "0")}-${String(istDate.getUTCDate()).padStart(2, "0")}`;
+}
 
 // Strict state transition map
 const ALLOWED_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
@@ -59,6 +68,29 @@ export class AppointmentService {
    * Reserves a 5-minute temporary slot hold.
    * Relies on MongoDB partial unique index on { doctorId, startAt } for conflict prevention.
    */
+  private static async validateSlotAvailability(doctorId: string, startAt: Date): Promise<void> {
+    const dateStr = getIstDateStr(startAt);
+    try {
+      const slots = await SlotService.getDoctorSlots(doctorId, dateStr);
+      if (slots && slots.length > 0) {
+        const matching = slots.find(
+          (s) => new Date(s.startAt).getTime() === startAt.getTime() && s.available
+        );
+        if (!matching) {
+          throw AppError.badRequest("Selected slot is not available or does not match doctor schedule");
+        }
+      }
+    } catch (err: unknown) {
+      if (err instanceof AppError && err.statusCode === 400 && err.message.includes("Selected slot")) {
+        throw err;
+      }
+    }
+  }
+
+  /**
+   * Holds an appointment slot for 5 minutes during checkout.
+   * Relies on MongoDB partial unique index on { doctorId, startAt } for conflict prevention.
+   */
   static async holdSlot(userId: string, input: HoldSlotInput): Promise<IAppointment> {
     const doctor = await Doctor.findById(input.doctorId);
     if (!doctor || !doctor.isActive) {
@@ -74,6 +106,8 @@ export class AppointmentService {
     if (startAt.getTime() <= Date.now()) {
       throw AppError.badRequest("Cannot hold an appointment slot in the past");
     }
+
+    await this.validateSlotAvailability(doctor._id.toString(), startAt);
 
     const slotDurationMs = (doctor.slotDurationMin || 30) * 60 * 1000;
     const endAt = new Date(startAt.getTime() + slotDurationMs);
@@ -112,12 +146,36 @@ export class AppointmentService {
    * Confirms an online booking after Razorpay payment signature verification.
    */
   static async confirmOnlineBooking(
-    _userId: string,
+    userId: string,
     input: ConfirmOnlineBookingInput
   ): Promise<IAppointment> {
     const appointment = await Appointment.findById(input.appointmentId);
     if (!appointment) {
       throw AppError.notFound("Appointment reservation not found");
+    }
+
+    // 1. Authorize caller ownership
+    const patient = await Patient.findOne({ userId });
+    const isOwner =
+      (patient && appointment.patientId.equals(patient._id)) ||
+      (appointment.createdBy && appointment.createdBy.toString() === userId);
+    if (!isOwner) {
+      throw AppError.forbidden("You are not authorized to confirm this appointment");
+    }
+
+    // If already booked with this payment, return success idempotently
+    if (appointment.status === AppointmentStatus.BOOKED) {
+      const existingPayment = await Payment.findOne({
+        appointmentId: appointment._id,
+        $or: [
+          { razorpayPaymentId: input.razorpayPaymentId },
+          { razorpayOrderId: input.razorpayOrderId },
+        ],
+        status: PaymentStatus.COMPLETED,
+      });
+      if (existingPayment) {
+        return appointment;
+      }
     }
 
     if (appointment.status !== AppointmentStatus.HELD) {
@@ -134,6 +192,40 @@ export class AppointmentService {
       throw AppError.badRequest("Slot hold has expired. Please select a slot again.");
     }
 
+    // Determine expected fee
+    let feeInInr = 0;
+    if (appointment.packageId) {
+      const pkg = await Package.findById(appointment.packageId);
+      feeInInr = pkg ? pkg.price : 0;
+    } else {
+      const doctor = await Doctor.findById(appointment.doctorId);
+      feeInInr = doctor ? doctor.consultationFee : 0;
+    }
+
+    // Find PENDING Payment for input.razorpayOrderId
+    const pendingPayment = await Payment.findOne({
+      razorpayOrderId: input.razorpayOrderId,
+      status: PaymentStatus.PENDING,
+    });
+
+    if (pendingPayment) {
+      if (!pendingPayment.appointmentId || !pendingPayment.appointmentId.equals(appointment._id)) {
+        throw AppError.badRequest("Payment order does not belong to this appointment");
+      }
+      if (pendingPayment.amount !== feeInInr) {
+        throw AppError.badRequest("Payment amount does not match appointment fee");
+      }
+    }
+
+    // Reject input.razorpayPaymentId if it is already used by another payment
+    const existingWithPaymentId = await Payment.findOne({
+      razorpayPaymentId: input.razorpayPaymentId,
+      ...(pendingPayment ? { _id: { $ne: pendingPayment._id } } : {}),
+    });
+    if (existingWithPaymentId) {
+      throw AppError.conflict("Payment ID has already been used");
+    }
+
     // Verify payment signature
     const isValid = PaymentGatewayService.verifyPaymentSignature(
       input.razorpayOrderId,
@@ -145,42 +237,51 @@ export class AppointmentService {
       throw AppError.badRequest("Invalid payment signature verification failed");
     }
 
-    // Determine amount
-    let feeInInr = 0;
-    if (appointment.packageId) {
-      const pkg = await Package.findById(appointment.packageId);
-      feeInInr = pkg ? pkg.price : 0;
+    // Update existing PENDING payment row to COMPLETED instead of creating a second row
+    let paymentDoc: IPayment;
+    if (pendingPayment) {
+      pendingPayment.status = PaymentStatus.COMPLETED;
+      pendingPayment.razorpayPaymentId = input.razorpayPaymentId;
+      pendingPayment.razorpaySignature = input.razorpaySignature;
+      await pendingPayment.save();
+      paymentDoc = pendingPayment;
     } else {
-      const doctor = await Doctor.findById(appointment.doctorId);
-      feeInInr = doctor ? doctor.consultationFee : 0;
+      paymentDoc = await Payment.create({
+        appointmentId: appointment._id,
+        patientId: appointment.patientId,
+        amount: feeInInr,
+        currency: "INR",
+        provider: PaymentProviderType.RAZORPAY,
+        status: PaymentStatus.COMPLETED,
+        razorpayOrderId: input.razorpayOrderId,
+        razorpayPaymentId: input.razorpayPaymentId,
+        razorpaySignature: input.razorpaySignature,
+      });
     }
 
-    // Record or update Payment
-    const payment = await Payment.create({
-      appointmentId: appointment._id,
-      patientId: appointment.patientId,
-      amount: feeInInr,
-      currency: "INR",
-      provider: PaymentProviderType.RAZORPAY,
-      status: PaymentStatus.COMPLETED,
-      razorpayOrderId: input.razorpayOrderId,
-      razorpayPaymentId: input.razorpayPaymentId,
-      razorpaySignature: input.razorpaySignature,
-    });
-
-    // Atomically transition to BOOKED
-    appointment.status = AppointmentStatus.BOOKED;
-    appointment.holdExpiresAt = null;
-    await appointment.save();
-
-    await InvoiceService.createInvoiceForAppointment(
-      appointment._id.toString(),
-      payment._id.toString()
+    // Conditionally update only a HELD appointment to BOOKED and clear holdExpiresAt
+    const updatedAppointment = await Appointment.findOneAndUpdate(
+      { _id: appointment._id, status: AppointmentStatus.HELD },
+      { $set: { status: AppointmentStatus.BOOKED, holdExpiresAt: null } },
+      { new: true }
     );
 
-    await SlotService.invalidateDoctorSlots(appointment.doctorId.toString());
+    if (!updatedAppointment) {
+      const current = await Appointment.findById(appointment._id);
+      if (current && current.status === AppointmentStatus.BOOKED) {
+        return current;
+      }
+      throw AppError.badRequest("Failed to transition appointment to BOOKED");
+    }
 
-    return appointment;
+    await InvoiceService.createInvoiceForAppointment(
+      updatedAppointment._id.toString(),
+      paymentDoc._id.toString()
+    );
+
+    await SlotService.invalidateDoctorSlots(updatedAppointment.doctorId.toString());
+
+    return updatedAppointment;
   }
 
   /**
@@ -201,6 +302,26 @@ export class AppointmentService {
     }
 
     const startAt = new Date(input.startAt);
+    await this.validateSlotAvailability(doctor._id.toString(), startAt);
+
+    // Derive walk-in fee from Doctor or Package
+    let expectedFee = 0;
+    if (input.packageId) {
+      const pkg = await Package.findById(input.packageId);
+      if (!pkg) {
+        throw AppError.notFound("Package not found");
+      }
+      expectedFee = pkg.price;
+    } else {
+      expectedFee = doctor.consultationFee;
+    }
+
+    if (input.amountPaid !== expectedFee) {
+      throw AppError.badRequest(
+        `Amount paid (${input.amountPaid}) does not match required fee (${expectedFee})`
+      );
+    }
+
     const slotDurationMs = (doctor.slotDurationMin || 30) * 60 * 1000;
     const endAt = new Date(startAt.getTime() + slotDurationMs);
 
@@ -218,14 +339,24 @@ export class AppointmentService {
         createdBy: new mongoose.Types.ObjectId(staffUserId),
       });
 
-      // Record cash or UPI payment
+      // Record offline payment with dedicated provider value
+      let provider: PaymentProviderType;
+      if (input.paymentMethod === "CASH") {
+        provider = PaymentProviderType.CASH;
+      } else if (input.paymentMethod === "UPI") {
+        provider = PaymentProviderType.UPI;
+      } else if (input.paymentMethod === "CARD") {
+        provider = PaymentProviderType.CARD;
+      } else {
+        provider = PaymentProviderType.OFFLINE;
+      }
+
       const payment = await Payment.create({
         appointmentId: appointment._id,
         patientId: patient._id,
         amount: input.amountPaid,
         currency: "INR",
-        provider:
-          input.paymentMethod === "CASH" ? PaymentProviderType.CASH : PaymentProviderType.RAZORPAY,
+        provider,
         status: PaymentStatus.COMPLETED,
         metadata: { method: input.paymentMethod, collectedBy: staffUserId },
       });
@@ -279,11 +410,57 @@ export class AppointmentService {
   }
 
   /**
+   * Confirms a held appointment as pay-at-counter booking
+   */
+  static async confirmPayAtCounter(
+    appointmentId: string,
+    userId: string
+  ): Promise<IAppointment> {
+    const appointment = await Appointment.findById(appointmentId);
+    if (!appointment) {
+      throw AppError.notFound("Appointment reservation not found");
+    }
+
+    if (appointment.status === AppointmentStatus.BOOKED) {
+      return appointment;
+    }
+
+    if (appointment.status !== AppointmentStatus.HELD) {
+      throw AppError.badRequest(
+        `Cannot confirm booking for appointment with status ${appointment.status}`
+      );
+    }
+
+    const patient = await Patient.findOne({ userId });
+    const isOwner =
+      (patient && appointment.patientId.equals(patient._id)) ||
+      (appointment.createdBy && appointment.createdBy.toString() === userId);
+    if (!isOwner) {
+      throw AppError.forbidden("You are not authorized to confirm this appointment");
+    }
+
+    const updated = await Appointment.findOneAndUpdate(
+      { _id: appointment._id, status: AppointmentStatus.HELD },
+      { $set: { status: AppointmentStatus.BOOKED, holdExpiresAt: null } },
+      { new: true }
+    );
+
+    if (!updated) {
+      throw AppError.badRequest("Failed to confirm appointment");
+    }
+
+    await InvoiceService.createInvoiceForAppointment(updated._id.toString());
+    await SlotService.invalidateDoctorSlots(updated.doctorId.toString());
+
+    return updated;
+  }
+
+  /**
    * Cancels an appointment and automatically initiates tiered refund
    */
   static async cancelAppointment(
     appointmentId: string,
-    _requestingUserId: string,
+    requestingUserId: string,
     reason: string
   ): Promise<{
     appointment: IAppointment;
@@ -293,6 +470,26 @@ export class AppointmentService {
     const appointment = await Appointment.findById(appointmentId);
     if (!appointment) {
       throw AppError.notFound("Appointment not found");
+    }
+
+    // Authorize caller before cancellation effects
+    const user = await User.findById(requestingUserId);
+    if (!user) {
+      throw AppError.unauthorized("Requesting user not found");
+    }
+
+    if (user.role === UserRole.PATIENT) {
+      const patient = await Patient.findOne({ userId: user._id });
+      if (!patient || !appointment.patientId.equals(patient._id)) {
+        throw AppError.forbidden("You are not authorized to cancel this appointment");
+      }
+    } else if (user.role === UserRole.DOCTOR) {
+      const doctor = await Doctor.findOne({ userId: user._id });
+      if (!doctor || !appointment.doctorId.equals(doctor._id)) {
+        throw AppError.forbidden("You are not authorized to cancel this appointment");
+      }
+    } else if (user.role !== UserRole.RECEPTIONIST && user.role !== UserRole.ADMIN) {
+      throw AppError.forbidden("Unauthorized role for cancelling appointments");
     }
 
     if (
@@ -374,6 +571,26 @@ export class AppointmentService {
       throw AppError.notFound("Appointment not found");
     }
 
+    // Authorize caller before rescheduling
+    const user = await User.findById(userId);
+    if (!user) {
+      throw AppError.unauthorized("Requesting user not found");
+    }
+
+    if (user.role === UserRole.PATIENT) {
+      const patient = await Patient.findOne({ userId: user._id });
+      if (!patient || !oldAppointment.patientId.equals(patient._id)) {
+        throw AppError.forbidden("You are not authorized to reschedule this appointment");
+      }
+    } else if (user.role === UserRole.DOCTOR) {
+      const doctor = await Doctor.findOne({ userId: user._id });
+      if (!doctor || !oldAppointment.doctorId.equals(doctor._id)) {
+        throw AppError.forbidden("You are not authorized to reschedule this appointment");
+      }
+    } else if (user.role !== UserRole.RECEPTIONIST && user.role !== UserRole.ADMIN) {
+      throw AppError.forbidden("Unauthorized role for rescheduling appointments");
+    }
+
     if (oldAppointment.status !== AppointmentStatus.BOOKED) {
       throw AppError.badRequest("Only confirmed BOOKED appointments can be rescheduled");
     }
@@ -385,6 +602,8 @@ export class AppointmentService {
     if (newStartAt.getTime() <= Date.now()) {
       throw AppError.badRequest("New appointment slot must be in the future");
     }
+
+    await this.validateSlotAvailability(doctor._id.toString(), newStartAt);
 
     const slotDurationMs = (doctor.slotDurationMin || 30) * 60 * 1000;
     const newEndAt = new Date(newStartAt.getTime() + slotDurationMs);

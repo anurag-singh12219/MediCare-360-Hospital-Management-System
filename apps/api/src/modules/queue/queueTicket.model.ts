@@ -22,7 +22,7 @@ const QueueTicketSchema = new Schema<IQueueTicket>(
       type: Schema.Types.ObjectId,
       ref: "Appointment",
       required: true,
-      index: true,
+      unique: true,
     },
     doctorId: {
       type: Schema.Types.ObjectId,

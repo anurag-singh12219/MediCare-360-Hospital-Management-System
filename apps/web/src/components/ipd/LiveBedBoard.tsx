@@ -219,8 +219,25 @@ export const LiveBedBoard: React.FC<LiveBedBoardProps> = ({ userRole = "ADMIN" }
     }
   };
 
-  const downloadDischargeSummary = (admissionId: string) => {
-    window.open(`/api/v1/beds/admissions/${admissionId}/discharge-summary`, "_blank");
+  const downloadDischargeSummary = async (admissionId: string) => {
+    try {
+      const response = await apiClient.get(
+        `/beds/admissions/${admissionId}/discharge-summary`,
+        { responseType: "blob" }
+      );
+      const blob = new Blob([response.data], { type: "application/pdf" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `discharge-summary-${admissionId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      alert(axiosErr.response?.data?.error?.message || "Failed to download discharge summary.");
+    }
   };
 
   // Filtered beds

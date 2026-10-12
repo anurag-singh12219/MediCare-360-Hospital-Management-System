@@ -15,6 +15,25 @@ export const ProfilePage: React.FC = () => {
 
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [patientData, setPatientData] = useState<{
+    bloodGroup?: string;
+    allergies?: string[];
+    chronicConditions?: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await apiClient.get("/auth/me");
+        if (res.data?.success && res.data.data.patient) {
+          setPatientData(res.data.data.patient);
+        }
+      } catch {
+        // Fallback
+      }
+    };
+    void fetchProfile();
+  }, []);
 
   useEffect(() => {
     const fetchPrefs = async () => {
@@ -117,25 +136,39 @@ export const ProfilePage: React.FC = () => {
           >
             <div>
               <span style={{ color: "var(--text-muted)", display: "block" }}>Phone Number:</span>
-              <span style={{ fontWeight: 600 }}>{user?.phone || "+91 98765 43210"}</span>
+              <span style={{ fontWeight: 600 }}>{user?.phone || "Not recorded"}</span>
             </div>
             <div>
               <span style={{ color: "var(--text-muted)", display: "block" }}>Blood Group:</span>
-              <span style={{ fontWeight: 600 }}>O+ (Positive)</span>
+              <span style={{ fontWeight: 600 }}>{patientData?.bloodGroup || "Not recorded"}</span>
             </div>
             <div>
               <span style={{ color: "var(--text-muted)", display: "block" }}>
                 Documented Allergies:
               </span>
-              <span style={{ fontWeight: 600, color: "var(--status-danger-text)" }}>
-                Penicillin
+              <span
+                style={{
+                  fontWeight: 600,
+                  color:
+                    patientData?.allergies && patientData.allergies.length > 0
+                      ? "var(--status-danger-text)"
+                      : "inherit",
+                }}
+              >
+                {patientData?.allergies && patientData.allergies.length > 0
+                  ? patientData.allergies.join(", ")
+                  : "Not recorded"}
               </span>
             </div>
             <div>
               <span style={{ color: "var(--text-muted)", display: "block" }}>
                 Chronic Conditions:
               </span>
-              <span style={{ fontWeight: 600 }}>Hypertension</span>
+              <span style={{ fontWeight: 600 }}>
+                {patientData?.chronicConditions && patientData.chronicConditions.length > 0
+                  ? patientData.chronicConditions.join(", ")
+                  : "Not recorded"}
+              </span>
             </div>
           </div>
         </div>

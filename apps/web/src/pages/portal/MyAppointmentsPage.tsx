@@ -221,10 +221,10 @@ export const MyAppointmentsPage: React.FC = () => {
                       <div
                         style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase" }}
                       >
-                        {startDate.toLocaleDateString("en-IN", { month: "short" })}
+                        {startDate.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}
                       </div>
                       <div style={{ fontSize: "1.5rem", fontWeight: 800 }}>
-                        {startDate.getDate()}
+                        {startDate.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}
                       </div>
                     </div>
 

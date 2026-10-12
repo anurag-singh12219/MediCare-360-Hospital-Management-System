@@ -277,17 +277,17 @@ export const MedicalTimelinePage: React.FC = () => {
                             <strong>BP:</strong> {item.vitals.bloodPressure}
                           </span>
                         )}
-                        {item.vitals.pulseRate && (
+                        {item.vitals.pulseRate != null && (
                           <span>
                             <strong>Pulse:</strong> {item.vitals.pulseRate} bpm
                           </span>
                         )}
-                        {item.vitals.temperatureF && (
+                        {item.vitals.temperatureF != null && (
                           <span>
                             <strong>Temp:</strong> {item.vitals.temperatureF}°F
                           </span>
                         )}
-                        {item.vitals.spo2 && (
+                        {item.vitals.spo2 != null && (
                           <span>
                             <strong>SpO2:</strong> {item.vitals.spo2}%
                           </span>

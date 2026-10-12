@@ -29,6 +29,8 @@ router.post(
   AppointmentController.confirmOnlineBooking
 );
 
+router.post("/:id/counter", requireAuth, AppointmentController.confirmPayAtCounter);
+
 router.post(
   "/walkin",
   requireAuth,

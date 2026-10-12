@@ -211,14 +211,14 @@ export const ReceptionDeskPage: React.FC = () => {
         const invoiceNumber = res.data.data.invoice?.invoiceNumber || "INV-COUNTER";
 
         // Auto check in to issue atomic token immediately
-        let tokenNumber = 101;
+        let tokenNumber: number | undefined = undefined;
         try {
           const checkinRes = await apiClient.post("/queue/check-in", { appointmentId });
           if (checkinRes.data?.success) {
             tokenNumber = checkinRes.data.data.tokenNumber;
           }
         } catch {
-          // Check-in fallback
+          // Check-in deferred or failed
         }
 
         setWalkinSuccessData({
@@ -681,7 +681,9 @@ export const ReceptionDeskPage: React.FC = () => {
                         margin: "0.25rem 0 0 0",
                       }}
                     >
-                      #{walkinSuccessData.tokenNumber}
+                      {walkinSuccessData.tokenNumber
+                        ? `#${walkinSuccessData.tokenNumber}`
+                        : "Pending Check-in"}
                     </h3>
                   </div>
                   <div

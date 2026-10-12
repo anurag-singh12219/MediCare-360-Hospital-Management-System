@@ -28,7 +28,7 @@ export class ConsentService {
       doctorObjectId = doctor._id;
     }
 
-    const accessCode = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const accessCode = crypto.randomBytes(8).toString("hex").toUpperCase();
     const expiresInHours = input.expiresInHours || 24;
     const expiresAt = new Date(Date.now() + expiresInHours * 3600 * 1000);
 
@@ -51,7 +51,6 @@ export class ConsentService {
       userAgent: actorInfo?.userAgent,
       diff: {
         grantedToDoctorId: doctorObjectId?.toString(),
-        accessCode,
         expiresAt,
         recordCount: consent.recordIds.length,
       },
@@ -144,16 +143,22 @@ export class ConsentService {
 
   static async validateAccessCode(
     accessCode: string,
-    actorInfo?: { actorId?: string; role?: string; ip?: string; userAgent?: string }
+    actorInfo?: { actorId?: string; role?: string; ip?: string; userAgent?: string; doctorId?: string }
   ): Promise<IConsent> {
     const consent = await Consent.findOne({
       accessCode: accessCode.trim().toUpperCase(),
       revokedAt: null,
       expiresAt: { $gt: new Date() },
-    }).populate("patientId");
+    }).populate("patientId", "dob gender bloodGroup allergies chronicConditions");
 
     if (!consent) {
       throw AppError.forbidden("Access code is invalid, expired, or has been revoked");
+    }
+
+    if (consent.grantedToDoctorId) {
+      if (!actorInfo?.doctorId || consent.grantedToDoctorId.toString() !== actorInfo.doctorId) {
+        throw AppError.forbidden("This consent code was granted to a different doctor");
+      }
     }
 
     await AuditService.log({

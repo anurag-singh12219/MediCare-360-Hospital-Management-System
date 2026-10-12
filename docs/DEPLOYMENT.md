@@ -86,7 +86,7 @@ curl -I http://localhost:5173
 ### Option A: Render / Railway (PaaS Monorepo)
 
 1. **MongoDB**: Create a free or dedicated cluster on [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
-   - Add database user and whitelist `0.0.0.0/0` (or Railway/Render static outbound IPs).
+   - Add database user and configure Network Access to require static egress IP allowlisting (e.g. Railway/Render static outbound IPs) or private networking (VPC peering / AWS PrivateLink) for production environments. Unrestricted IPv4 access (`0.0.0.0/0`) is prohibited in production.
    - Copy connection string to `MONGODB_URI`.
 2. **Redis**: Create a Redis instance on [Upstash](https://upstash.com/) or Railway Redis.
    - Copy Redis connection string to `REDIS_URL`.

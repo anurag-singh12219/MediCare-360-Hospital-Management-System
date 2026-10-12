@@ -85,6 +85,11 @@ export const LiveQueuePage: React.FC = () => {
   useEffect(() => {
     if (!socket) return;
 
+    const appointmentId = appointmentIdParam || activeAppointment?.id;
+    if (appointmentId) {
+      socket.emit("queue:join", { appointmentId });
+    }
+
     const handleQueueUpdate = (data: { tokenNumber: number }) => {
       setLiveAlert(`Queue Update: Now serving Token #${data.tokenNumber}`);
       void loadActiveQueueState();
@@ -101,16 +106,21 @@ export const LiveQueuePage: React.FC = () => {
       void loadActiveQueueState();
     };
 
-    socket.on("queue:token_called", handleQueueUpdate);
+    socket.on("queue:ticket_called", handleQueueUpdate);
+    socket.on("queue:ticket_started", handleConsultStarted);
+    socket.on("queue:ticket_update", handleQueueUpdate);
     socket.on("queue.you_are_next", handleYouAreNext);
-    socket.on("queue:consultation_started", handleConsultStarted);
 
     return () => {
-      socket.off("queue:token_called", handleQueueUpdate);
+      if (appointmentId) {
+        socket.emit("queue:leave", { appointmentId });
+      }
+      socket.off("queue:ticket_called", handleQueueUpdate);
+      socket.off("queue:ticket_started", handleConsultStarted);
+      socket.off("queue:ticket_update", handleQueueUpdate);
       socket.off("queue.you_are_next", handleYouAreNext);
-      socket.off("queue:consultation_started", handleConsultStarted);
     };
-  }, [socket, queueData]);
+  }, [socket, appointmentIdParam, activeAppointment?.id, queueData?.tokenNumber]);
 
   // Check In to get token
   const handleCheckIn = async () => {

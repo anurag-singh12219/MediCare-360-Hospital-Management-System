@@ -64,6 +64,7 @@ Output ONLY valid JSON matching this exact structure:
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify({
           contents: [
             {
@@ -97,6 +98,9 @@ Output ONLY valid JSON matching this exact structure:
 
       const parsed = JSON.parse(rawText);
       const validated = TriageResultSchema.parse(parsed);
+      if (validated.urgency === "EMERGENCY") {
+        validated.isRedFlag = true;
+      }
       return validated;
     } catch (err: unknown) {
       logger.warn(

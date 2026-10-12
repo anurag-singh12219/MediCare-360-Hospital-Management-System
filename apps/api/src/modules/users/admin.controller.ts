@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { User } from "./user.model.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { AuditService } from "../audit/audit.service.js";
+import { escapeRegex } from "../clinical/clinical.service.js";
 
 export class AdminUserController {
   static async getUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -19,7 +20,8 @@ export class AdminUserController {
         filter.status = req.query.status;
       }
       if (req.query.search) {
-        const searchRegex = { $regex: req.query.search as string, $options: "i" };
+        const sanitized = escapeRegex((req.query.search as string).trim());
+        const searchRegex = { $regex: sanitized, $options: "i" };
         filter.$or = [{ fullName: searchRegex }, { email: searchRegex }, { phone: searchRegex }];
       }
 
@@ -50,6 +52,10 @@ export class AdminUserController {
 
       if (!["ACTIVE", "SUSPENDED"].includes(status)) {
         throw AppError.badRequest("Status must be ACTIVE or SUSPENDED");
+      }
+
+      if (req.user?.userId === userId && status === "SUSPENDED") {
+        throw AppError.badRequest("Cannot suspend your own account");
       }
 
       const user = await User.findById(userId);

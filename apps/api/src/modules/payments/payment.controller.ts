@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { PaymentService } from "./payment.service.js";
 import { Payment } from "./payment.model.js";
 import { Patient } from "../patients/patient.model.js";
+import { Doctor } from "../doctors/doctor.model.js";
+import { Appointment } from "../appointments/appointment.model.js";
 import { AppError } from "../../common/errors/AppError.js";
 import { UserRole } from "@medicare360/shared";
 
@@ -38,7 +40,9 @@ export class PaymentController {
         throw AppError.badRequest("Missing x-razorpay-signature header");
       }
 
-      const payloadRaw = JSON.stringify(req.body);
+      const payloadRaw = (req as any).rawBody
+        ? (req as any).rawBody.toString("utf8")
+        : JSON.stringify(req.body);
       const result = await PaymentService.handleWebhook(payloadRaw, signature, req.body);
 
       res.status(200).json({
@@ -59,6 +63,16 @@ export class PaymentController {
         const patient = await Patient.findOne({ userId: req.user.userId });
         if (!patient) throw AppError.notFound("Patient record not found");
         filter.patientId = patient._id;
+      } else if (req.user.role === UserRole.DOCTOR) {
+        const doctor = await Doctor.findOne({ userId: req.user.userId });
+        if (!doctor) throw AppError.notFound("Doctor profile not found");
+        const appointments = await Appointment.find({ doctorId: doctor._id }, "_id");
+        filter.appointmentId = { $in: appointments.map((a) => a._id) };
+      } else if (
+        req.user.role !== UserRole.ADMIN &&
+        req.user.role !== UserRole.RECEPTIONIST
+      ) {
+        throw AppError.forbidden("Access denied to payment history");
       }
 
       const page = Math.max(1, parseInt((req.query.page as string) || "1", 10));

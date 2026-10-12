@@ -133,33 +133,76 @@ export const BookingPage: React.FC = () => {
     try {
       if (paymentMethod === "RAZORPAY") {
         // Step 1: Create Razorpay Order
-        const orderRes = await apiClient.post("/payments/razorpay/order", {
+        const orderRes = await apiClient.post("/payments/create-order", {
           appointmentId: appointment.id,
         });
 
         if (orderRes.data?.success) {
-          const { orderId } = orderRes.data.data;
-          // Step 2: In test environment, verify mock payment signature
-          const mockPaymentId = `pay_mock_${Date.now()}`;
-          const mockSignature = `sig_mock_${Date.now()}`;
+          const { orderId, keyId, amount, currency } = orderRes.data.data;
 
-          const verifyRes = await apiClient.post("/payments/razorpay/verify", {
-            appointmentId: appointment.id,
-            razorpayOrderId: orderId,
-            razorpayPaymentId: mockPaymentId,
-            razorpaySignature: mockSignature,
-          });
+          const submitVerification = async (paymentId: string, signature: string) => {
+            const verifyRes = await apiClient.post("/payments/verify", {
+              appointmentId: appointment.id,
+              razorpayOrderId: orderId,
+              razorpayPaymentId: paymentId,
+              razorpaySignature: signature,
+            });
 
-          if (verifyRes.data?.success) {
-            setAppointment(verifyRes.data.data.appointment);
-            setStep("CONFIRMED");
-            triggerConfetti();
+            if (verifyRes.data?.success) {
+              setAppointment(verifyRes.data.data.appointment);
+              setStep("CONFIRMED");
+              triggerConfetti();
+            }
+          };
+
+          if (typeof window !== "undefined" && (window as any).Razorpay) {
+            const rzp = new (window as any).Razorpay({
+              key: keyId,
+              amount,
+              currency,
+              order_id: orderId,
+              name: "MediCare 360",
+              description: "Appointment Consultation Fee",
+              handler: async (response: {
+                razorpay_payment_id: string;
+                razorpay_order_id: string;
+                razorpay_signature: string;
+              }) => {
+                try {
+                  await submitVerification(
+                    response.razorpay_payment_id,
+                    response.razorpay_signature
+                  );
+                } catch (verifyErr: unknown) {
+                  const axiosErr = verifyErr as { response?: { data?: { error?: { message?: string } } } };
+                  alert(axiosErr.response?.data?.error?.message || "Payment verification failed.");
+                }
+              },
+              modal: {
+                ondismiss: () => {
+                  setIsPaying(false);
+                },
+              },
+            });
+            rzp.open();
+            return;
+          } else {
+            // Test mode / fallback mock verification
+            const mockPaymentId = `pay_mock_${Date.now()}`;
+            const mockSignature = `sig_mock_${Date.now()}`;
+            await submitVerification(mockPaymentId, mockSignature);
           }
         }
       } else {
-        // Pay at counter / offline simulation
-        setStep("CONFIRMED");
-        triggerConfetti();
+        // Pay at counter / confirm walk-in
+        const counterRes = await apiClient.post(`/appointments/${appointment.id}/counter`);
+        if (counterRes.data?.success) {
+          if (counterRes.data.data?.appointment) {
+            setAppointment(counterRes.data.data.appointment);
+          }
+          setStep("CONFIRMED");
+          triggerConfetti();
+        }
       }
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };

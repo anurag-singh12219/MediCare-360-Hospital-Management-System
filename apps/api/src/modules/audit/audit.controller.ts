@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AuditLog } from "./audit.model.js";
+import { escapeRegex } from "../clinical/clinical.service.js";
 
 export class AuditController {
   static async getAuditLogs(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -11,13 +12,13 @@ export class AuditController {
       const filter: Record<string, unknown> = {};
 
       if (req.query.action) {
-        filter.action = { $regex: req.query.action as string, $options: "i" };
+        filter.action = { $regex: escapeRegex((req.query.action as string).trim()), $options: "i" };
       }
       if (req.query.resourceType) {
         filter.resourceType = req.query.resourceType;
       }
       if (req.query.actorEmail) {
-        filter.actorEmail = { $regex: req.query.actorEmail as string, $options: "i" };
+        filter.actorEmail = { $regex: escapeRegex((req.query.actorEmail as string).trim()), $options: "i" };
       }
       if (req.query.fromDate || req.query.toDate) {
         const atFilter: Record<string, Date> = {};

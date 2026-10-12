@@ -13,10 +13,8 @@ import {
   AlertTriangle,
   FileText,
   Calendar,
-  DollarSign,
   Plus,
   Trash2,
-  Download,
   ShieldCheck,
   Video,
 } from "lucide-react";
@@ -29,6 +27,7 @@ interface QueueTicketItem {
     _id: string;
     gender?: string;
     bloodGroup?: string;
+    allergies?: string[];
     userId?: {
       fullName?: string;
       email?: string;
@@ -88,7 +87,7 @@ export const DoctorWorkspacePage: React.FC = () => {
   const { user } = useAuth();
   const { socket } = useSocket();
 
-  const [activeTab, setActiveTab] = useState<"QUEUE" | "CONSULTATION" | "SCHEDULE" | "STATS">(
+  const [activeTab, setActiveTab] = useState<"QUEUE" | "CONSULTATION" | "SCHEDULE">(
     "QUEUE"
   );
   const [doctor, setDoctor] = useState<DoctorProfile | null>(null);
@@ -97,36 +96,24 @@ export const DoctorWorkspacePage: React.FC = () => {
 
   // Active consultation state
   const [activeTicket, setActiveTicket] = useState<QueueTicketItem | null>(null);
+  const previousTicketIdRef = React.useRef<string | null>(null);
   const [vitals, setVitals] = useState({
-    bpSystolic: 120,
-    bpDiastolic: 80,
-    pulse: 72,
-    spo2: 98,
-    temperature: 98.6,
-    weightKg: 68,
+    bpSystolic: 0,
+    bpDiastolic: 0,
+    pulse: 0,
+    spo2: 0,
+    temperature: 0,
+    weightKg: 0,
   });
-  const [chiefComplaint, setChiefComplaint] = useState("Routine checkup & health evaluation");
-  const [examination, setExamination] = useState(
-    "Vitals stable, chest clear, heart sounds normal."
-  );
-  const [diagnosis, setDiagnosis] = useState("Acute upper respiratory tract infection");
+  const [chiefComplaint, setChiefComplaint] = useState("");
+  const [examination, setExamination] = useState("");
+  const [diagnosis, setDiagnosis] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
 
   // Prescriptions
   const [catalogMedicines, setCatalogMedicines] = useState<MedicineItem[]>([]);
   const [searchMedQuery, setSearchMedQuery] = useState("");
-  const [selectedItems, setSelectedItems] = useState<PrescriptionItem[]>([
-    {
-      medicineId: "",
-      name: "Paracetamol 650mg",
-      genericName: "Paracetamol",
-      drugClass: "Analgesic / Antipyretic",
-      dosage: "650mg",
-      frequency: "TDS",
-      duration: "3 days",
-      instructions: "After meals with water",
-    },
-  ]);
+  const [selectedItems, setSelectedItems] = useState<PrescriptionItem[]>([]);
   const [safetyWarnings, setSafetyWarnings] = useState<SafetyWarning[]>([]);
   const [overrideConfirmed, setOverrideConfirmed] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
@@ -143,11 +130,60 @@ export const DoctorWorkspacePage: React.FC = () => {
     { weekday: 5, startTime: "09:00", endTime: "13:00" },
     { weekday: 6, startTime: "09:00", endTime: "12:00" },
   ]);
+  const [isLoadingRules, setIsLoadingRules] = useState(true);
   const [leaveFrom, setLeaveFrom] = useState("");
   const [leaveTo, setLeaveTo] = useState("");
   const [leaveReason, setLeaveReason] = useState("");
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scheduleStatusMessage, setScheduleStatusMessage] = useState("");
+
+  // Reset consultation state when switching to a different ticket
+  useEffect(() => {
+    if (activeTicket && activeTicket._id !== previousTicketIdRef.current) {
+      previousTicketIdRef.current = activeTicket._id;
+      setPrescriptionSuccessHash(null);
+      setSelectedItems([]);
+      setSafetyWarnings([]);
+      setOverrideConfirmed(false);
+      setOverrideReason("");
+      setDiagnosis("");
+      setChiefComplaint("");
+      setExamination("");
+      setFollowUpDate("");
+      setVitals({
+        bpSystolic: 0,
+        bpDiastolic: 0,
+        pulse: 0,
+        spo2: 0,
+        temperature: 0,
+        weightKg: 0,
+      });
+    } else if (!activeTicket) {
+      previousTicketIdRef.current = null;
+    }
+  }, [activeTicket]);
+
+  const fetchAvailability = useCallback(async (docId: string) => {
+    setIsLoadingRules(true);
+    try {
+      const res = await apiClient.get(`/doctors/${docId}/availability`);
+      if (res.data?.success && Array.isArray(res.data.data?.rules)) {
+        if (res.data.data.rules.length > 0) {
+          setWeeklyRules(
+            res.data.data.rules.map((r: any) => ({
+              weekday: r.weekday,
+              startTime: r.startTime,
+              endTime: r.endTime,
+            }))
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch availability rules", err);
+    } finally {
+      setIsLoadingRules(false);
+    }
+  }, []);
 
   // Load doctor profile
   const fetchDoctorProfile = useCallback(async () => {
@@ -157,19 +193,15 @@ export const DoctorWorkspacePage: React.FC = () => {
         const doc = res.data.data.doctor;
         setDoctor(doc);
         if (doc.slotDurationMin) setSlotDuration(doc.slotDurationMin);
+        void fetchAvailability(doc._id);
         return doc;
       }
     } catch {
-      // Fallback for admin previewing doctor portal
-      const fallbackRes = await apiClient.get("/doctors?limit=1");
-      if (fallbackRes.data?.success && fallbackRes.data.data.doctors?.length > 0) {
-        const doc = fallbackRes.data.data.doctors[0];
-        setDoctor(doc);
-        return doc;
-      }
+      setDoctor(null);
+      setIsLoadingRules(false);
     }
     return null;
-  }, []);
+  }, [fetchAvailability]);
 
   // Load queue tickets
   const fetchQueue = useCallback(async (docId: string) => {
@@ -343,28 +375,41 @@ export const DoctorWorkspacePage: React.FC = () => {
   };
 
   const handleFinalizePrescription = async () => {
+    if (!activeTicket) return;
     setIsSubmittingRx(true);
     setPrescriptionSuccessHash(null);
     try {
-      // Create encounter & prescription
-      const appointmentId = activeTicket?.appointmentId?._id;
-      const patientId = activeTicket?.patientId?._id;
+      const appointmentId = activeTicket.appointmentId?._id;
+      if (!appointmentId) throw new Error("No appointment associated with this ticket");
+
+      const startRes = await apiClient.post("/clinical/encounters/start", { appointmentId });
+      const enc = startRes.data?.data;
+      const encounterId = enc?._id || enc?.id;
+
+      if (!encounterId) throw new Error("Could not initialize consultation encounter");
+
+      // Save clinical encounter notes & diagnosis
+      await apiClient.put(`/clinical/encounters/${encounterId}`, {
+        complaints: chiefComplaint,
+        notes: examination,
+        diagnosis: diagnosis ? [diagnosis] : [],
+        followUpDate: followUpDate ? new Date(followUpDate).toISOString() : null,
+      });
 
       const payload = {
-        appointmentId,
-        patientId,
+        encounterId,
         items: selectedItems.map((item) => ({
+          medicineId: item.medicineId || undefined,
           name: item.name,
           genericName: item.genericName,
-          dosage: item.dosage,
+          drugClass: item.drugClass,
+          dose: item.dosage,
           frequency: item.frequency,
           durationDays: parseInt(item.duration, 10) || 5,
           instructions: item.instructions,
         })),
-        diagnosis,
-        clinicalNotes: `${chiefComplaint}. ${examination}`,
-        vitals,
-        overrideConfirmed: safetyWarnings.length > 0 ? overrideConfirmed : true,
+        followUpDate: followUpDate || undefined,
+        overrideAcknowledged: safetyWarnings.length > 0 ? overrideConfirmed : false,
         overrideReason: safetyWarnings.length > 0 ? overrideReason : undefined,
       };
 
@@ -372,9 +417,7 @@ export const DoctorWorkspacePage: React.FC = () => {
       if (res.data?.success) {
         const hash = res.data.data?.prescription?.verificationHash || "PRESCRIPTION-VERIFIED";
         setPrescriptionSuccessHash(hash);
-        if (activeTicket) {
-          await handleFinishConsultation(activeTicket._id);
-        }
+        await handleFinishConsultation(activeTicket._id);
       }
     } catch (err: unknown) {
       const errorMsg =
@@ -390,7 +433,7 @@ export const DoctorWorkspacePage: React.FC = () => {
 
   // Save Schedule Rules
   const handleSaveSchedule = async () => {
-    if (!doctor?._id) return;
+    if (!doctor?._id || isLoadingRules) return;
     setIsSavingSchedule(true);
     setScheduleStatusMessage("");
     try {
@@ -527,14 +570,6 @@ export const DoctorWorkspacePage: React.FC = () => {
               <Calendar size={16} />
               <span>Availability</span>
             </button>
-            <button
-              onClick={() => setActiveTab("STATS")}
-              className={`btn ${activeTab === "STATS" ? "btn-primary" : "btn-secondary"}`}
-              style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
-            >
-              <DollarSign size={16} />
-              <span>Earnings</span>
-            </button>
           </div>
         </div>
 
@@ -644,7 +679,7 @@ export const DoctorWorkspacePage: React.FC = () => {
                   <span style={{ fontSize: "2rem", fontWeight: 800, color: "var(--primary-700)" }}>
                     ₹{estimatedRevenue.toLocaleString("en-IN")}
                   </span>
-                  <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>settled</span>
+                  <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>estimated</span>
                 </div>
               </div>
             </div>
@@ -932,13 +967,24 @@ export const DoctorWorkspacePage: React.FC = () => {
                     Active Patient Encounter
                   </span>
                   <h2 style={{ fontSize: "1.375rem", fontWeight: 800, margin: "0.2rem 0" }}>
-                    {activeTicket?.patientId?.userId?.fullName || "Sunita Rao"} (Token #
-                    {activeTicket?.tokenNumber || 104})
+                    {activeTicket ? (
+                      <>
+                        {activeTicket.patientId?.userId?.fullName || "Patient"} (Token #{activeTicket.tokenNumber})
+                      </>
+                    ) : (
+                      "No Active Patient Selected"
+                    )}
                   </h2>
                   <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-                    Gender: {activeTicket?.patientId?.gender || "Female"} • Blood Group:{" "}
-                    {activeTicket?.patientId?.bloodGroup || "B+"} • Phone:{" "}
-                    {activeTicket?.patientId?.userId?.phone || "+91 98765 43210"}
+                    {activeTicket ? (
+                      <>
+                        Gender: {activeTicket.patientId?.gender || "Not specified"} • Blood Group:{" "}
+                        {activeTicket.patientId?.bloodGroup || "Not specified"} • Phone:{" "}
+                        {activeTicket.patientId?.userId?.phone || "Not recorded"}
+                      </>
+                    ) : (
+                      "Call a patient from the queue to start consultation"
+                    )}
                   </p>
                 </div>
                 <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
@@ -981,7 +1027,7 @@ export const DoctorWorkspacePage: React.FC = () => {
                   ) : (
                     <button
                       onClick={handleFinalizePrescription}
-                      disabled={isSubmittingRx || (safetyWarnings.length > 0 && !overrideConfirmed)}
+                      disabled={!activeTicket || isSubmittingRx || (safetyWarnings.length > 0 && !overrideConfirmed)}
                       className="btn btn-primary"
                       style={{ padding: "0.65rem 1.5rem", fontWeight: 700 }}
                     >
@@ -997,38 +1043,40 @@ export const DoctorWorkspacePage: React.FC = () => {
               </div>
 
               {/* Allergy Warning Box */}
-              <div
-                style={{
-                  marginTop: "1.25rem",
-                  padding: "0.875rem 1rem",
-                  borderRadius: "10px",
-                  background: "rgba(239, 68, 68, 0.1)",
-                  border: "1px solid rgba(239, 68, 68, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                }}
-              >
-                <AlertTriangle
-                  size={22}
-                  style={{ color: "var(--status-danger-text)", flexShrink: 0 }}
-                />
-                <div>
-                  <strong style={{ color: "var(--status-danger-text)", fontSize: "0.875rem" }}>
-                    CRITICAL ALLERGY ALERT:
-                  </strong>
-                  <span
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "var(--text-main)",
-                      marginLeft: "0.5rem",
-                    }}
-                  >
-                    Patient has documented anaphylactic hypersensitivity to{" "}
-                    <strong>Penicillin</strong> and <strong>Sulfa drugs</strong>.
-                  </span>
+              {activeTicket?.patientId?.allergies && activeTicket.patientId.allergies.length > 0 && (
+                <div
+                  style={{
+                    marginTop: "1.25rem",
+                    padding: "0.875rem 1rem",
+                    borderRadius: "10px",
+                    background: "rgba(239, 68, 68, 0.1)",
+                    border: "1px solid rgba(239, 68, 68, 0.3)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.75rem",
+                  }}
+                >
+                  <AlertTriangle
+                    size={22}
+                    style={{ color: "var(--status-danger-text)", flexShrink: 0 }}
+                  />
+                  <div>
+                    <strong style={{ color: "var(--status-danger-text)", fontSize: "0.875rem" }}>
+                      CRITICAL ALLERGY ALERT:
+                    </strong>
+                    <span
+                      style={{
+                        fontSize: "0.875rem",
+                        color: "var(--text-main)",
+                        marginLeft: "0.5rem",
+                      }}
+                    >
+                      Patient has documented allergies:{" "}
+                      <strong>{activeTicket.patientId.allergies.join(", ")}</strong>.
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Vitals & Clinical Examination */}
@@ -1517,7 +1565,7 @@ export const DoctorWorkspacePage: React.FC = () => {
                 </div>
                 <button
                   onClick={handleSaveSchedule}
-                  disabled={isSavingSchedule}
+                  disabled={isSavingSchedule || isLoadingRules}
                   className="btn btn-primary"
                   style={{ padding: "0.5rem 1.25rem" }}
                 >
@@ -1694,137 +1742,7 @@ export const DoctorWorkspacePage: React.FC = () => {
           </div>
         )}
 
-        {/* --------------------------------------------------------------- */}
-        {/* TAB 4: TREATED PATIENTS & OPD STATS */}
-        {/* --------------------------------------------------------------- */}
-        {activeTab === "STATS" && (
-          <div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-                gap: "1.25rem",
-                marginBottom: "1.75rem",
-              }}
-            >
-              <div className="card" style={{ padding: "1.5rem" }}>
-                <span
-                  style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", fontWeight: 600 }}
-                >
-                  TOTAL CONSULTATIONS
-                </span>
-                <h3 style={{ fontSize: "2rem", fontWeight: 800, margin: "0.5rem 0" }}>
-                  {doneCount + 18}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "#10b981", fontWeight: 600 }}>
-                  ↑ 12% over last week
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.5rem" }}>
-                <span
-                  style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", fontWeight: 600 }}
-                >
-                  GROSS EARNINGS
-                </span>
-                <h3 style={{ fontSize: "2rem", fontWeight: 800, margin: "0.5rem 0" }}>
-                  ₹{((doneCount + 18) * (doctor?.consultationFee || 800)).toLocaleString("en-IN")}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Consultation Fee Basis
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.5rem" }}>
-                <span
-                  style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", fontWeight: 600 }}
-                >
-                  AVG CONSULT TIME
-                </span>
-                <h3 style={{ fontSize: "2rem", fontWeight: 800, margin: "0.5rem 0" }}>14.2 min</h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Rolling 20-patient average
-                </span>
-              </div>
-            </div>
 
-            <div className="card" style={{ padding: "1.5rem" }}>
-              <h2 style={{ fontSize: "1.25rem", fontWeight: 800, marginBottom: "1rem" }}>
-                Recent Treated Encounters & Patient Records
-              </h2>
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9375rem" }}>
-                  <thead>
-                    <tr
-                      style={{
-                        borderBottom: "1px solid var(--border-color)",
-                        textAlign: "left",
-                        color: "var(--text-secondary)",
-                      }}
-                    >
-                      <th style={{ padding: "0.75rem 1rem" }}>Patient Name</th>
-                      <th style={{ padding: "0.75rem 1rem" }}>Diagnosis</th>
-                      <th style={{ padding: "0.75rem 1rem" }}>Date</th>
-                      <th style={{ padding: "0.75rem 1rem" }}>Fee Paid</th>
-                      <th style={{ padding: "0.75rem 1rem", textAlign: "right" }}>Prescription</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      {
-                        name: "Rahul Verma",
-                        diag: "Type 2 Diabetes Mellitus",
-                        date: "Today, 10:15 AM",
-                        fee: 800,
-                      },
-                      {
-                        name: "Pooja Sharma",
-                        diag: "Essential Hypertension",
-                        date: "Today, 09:45 AM",
-                        fee: 800,
-                      },
-                      {
-                        name: "Amit Kumar",
-                        diag: "Acute Pharyngitis",
-                        date: "Yesterday, 04:30 PM",
-                        fee: 800,
-                      },
-                      {
-                        name: "Sneha Patel",
-                        diag: "Seasonal Allergic Rhinitis",
-                        date: "Yesterday, 02:15 PM",
-                        fee: 800,
-                      },
-                    ].map((row, i) => (
-                      <tr key={i} style={{ borderBottom: "1px solid var(--border-color)" }}>
-                        <td style={{ padding: "0.875rem 1rem", fontWeight: 700 }}>{row.name}</td>
-                        <td style={{ padding: "0.875rem 1rem", color: "var(--text-secondary)" }}>
-                          {row.diag}
-                        </td>
-                        <td style={{ padding: "0.875rem 1rem", color: "var(--text-muted)" }}>
-                          {row.date}
-                        </td>
-                        <td style={{ padding: "0.875rem 1rem", fontWeight: 600 }}>₹{row.fee}</td>
-                        <td style={{ padding: "0.875rem 1rem", textAlign: "right" }}>
-                          <button
-                            onClick={() =>
-                              alert(
-                                "Prescription verified & cryptographic signature hash: PRESCRIPTION-VERIFIED"
-                              )
-                            }
-                            className="btn btn-secondary"
-                            style={{ padding: "0.3rem 0.65rem", fontSize: "0.8125rem" }}
-                          >
-                            <Download size={14} />
-                            <span>PDF</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

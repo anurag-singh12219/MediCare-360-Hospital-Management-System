@@ -350,6 +350,7 @@ export async function seedDemoMode(): Promise<void> {
     // 9. Past Completed Encounter & Prescription for Patient History
     const pastDate = new Date();
     pastDate.setDate(pastDate.getDate() - 14);
+    pastDate.setHours(10, 0, 0, 0);
 
     const pastAppt = await Appointment.findOneAndUpdate(
       {
