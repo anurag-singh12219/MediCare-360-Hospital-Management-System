@@ -18,6 +18,7 @@ import {
   Trash2,
   Download,
   ShieldCheck,
+  Video,
 } from "lucide-react";
 
 interface QueueTicketItem {
@@ -798,6 +799,29 @@ export const DoctorWorkspacePage: React.FC = () => {
                             </td>
                             <td style={{ padding: "1rem", textAlign: "right" }}>
                               <div style={{ display: "inline-flex", gap: "0.5rem" }}>
+                                {t.appointmentId?.type === "TELE" && t.appointmentId?._id && (
+                                  <a
+                                    href={`/teleconsult/${t.appointmentId._id}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="btn btn-primary"
+                                    style={{
+                                      padding: "0.35rem 0.65rem",
+                                      fontSize: "0.8125rem",
+                                      background:
+                                        "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                                      borderColor: "#0284c7",
+                                      textDecoration: "none",
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "0.35rem",
+                                    }}
+                                    title="Open Teleconsultation Video Room"
+                                  >
+                                    <Video size={14} />
+                                    <span>Video</span>
+                                  </a>
+                                )}
                                 {t.status === "CALLED" && (
                                   <button
                                     onClick={() => handleStartConsultation(t)}
@@ -917,32 +941,59 @@ export const DoctorWorkspacePage: React.FC = () => {
                     {activeTicket?.patientId?.userId?.phone || "+91 98765 43210"}
                   </p>
                 </div>
-                {prescriptionSuccessHash ? (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                      color: "#10b981",
-                      fontWeight: 700,
-                    }}
-                  >
-                    <ShieldCheck size={24} />
-                    <span>Prescription Signed & Issued!</span>
-                  </div>
-                ) : (
-                  <button
-                    onClick={handleFinalizePrescription}
-                    disabled={isSubmittingRx || (safetyWarnings.length > 0 && !overrideConfirmed)}
-                    className="btn btn-primary"
-                    style={{ padding: "0.65rem 1.5rem", fontWeight: 700 }}
-                  >
-                    <CheckCircle size={18} />
-                    <span>
-                      {isSubmittingRx ? "Signing Prescription..." : "Sign & Finalize Prescription"}
-                    </span>
-                  </button>
-                )}
+                <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+                  {activeTicket?.appointmentId?.type === "TELE" &&
+                    activeTicket?.appointmentId?._id && (
+                      <a
+                        href={`/teleconsult/${activeTicket.appointmentId._id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-secondary"
+                        style={{
+                          padding: "0.65rem 1.25rem",
+                          fontWeight: 700,
+                          color: "#0284c7",
+                          borderColor: "#0284c7",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          textDecoration: "none",
+                        }}
+                      >
+                        <Video size={18} />
+                        <span>Join Video Room</span>
+                      </a>
+                    )}
+
+                  {prescriptionSuccessHash ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.5rem",
+                        color: "#10b981",
+                        fontWeight: 700,
+                      }}
+                    >
+                      <ShieldCheck size={24} />
+                      <span>Prescription Signed & Issued!</span>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={handleFinalizePrescription}
+                      disabled={isSubmittingRx || (safetyWarnings.length > 0 && !overrideConfirmed)}
+                      className="btn btn-primary"
+                      style={{ padding: "0.65rem 1.5rem", fontWeight: 700 }}
+                    >
+                      <CheckCircle size={18} />
+                      <span>
+                        {isSubmittingRx
+                          ? "Signing Prescription..."
+                          : "Sign & Finalize Prescription"}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Allergy Warning Box */}

@@ -58,5 +58,6 @@ router.post(
 
 router.get("/", requireAuth, AppointmentController.getAppointments);
 router.get("/:id", requireAuth, AppointmentController.getById);
+router.get("/:id/teleconsult", requireAuth, AppointmentController.getTeleconsultRoom);
 
 export default router;

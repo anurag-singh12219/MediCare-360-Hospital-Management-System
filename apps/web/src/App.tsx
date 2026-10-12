@@ -26,6 +26,7 @@ import { ReceptionDeskPage } from "./pages/portal/ReceptionDeskPage.js";
 import { AdminDashboardPage } from "./pages/portal/AdminDashboardPage.js";
 import { LobbyDisplayPage } from "./pages/LobbyDisplayPage.js";
 import { TriagePage } from "./pages/TriagePage.js";
+import { TeleconsultPage } from "./pages/TeleconsultPage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 
 const queryClient = new QueryClient({
@@ -41,6 +42,7 @@ const queryClient = new QueryClient({
 const AppLayout: React.FC = () => {
   const location = useLocation();
   const isDisplayKiosk = location.pathname.startsWith("/display");
+  const isTeleconsult = location.pathname.startsWith("/teleconsult");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -129,12 +131,22 @@ const AppLayout: React.FC = () => {
             }
           />
 
+          {/* Phase 10: Teleconsultation Video Room */}
+          <Route
+            path="/teleconsult/:appointmentId"
+            element={
+              <ProtectedRoute>
+                <TeleconsultPage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Fallback & 404 */}
           <Route path="/404" element={<NotFoundPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      {!isDisplayKiosk && <Footer />}
+      {!isDisplayKiosk && !isTeleconsult && <Footer />}
     </div>
   );
 };

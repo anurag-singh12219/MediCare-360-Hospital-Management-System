@@ -191,9 +191,9 @@ Use with: _"Execute Phase N from docs/PHASES.md. Follow docs/MASTER_SPEC.md and 
 
 **Acceptance**
 
-- [ ] Analytics endpoints respond quickly on a seeded dataset of 50,000 appointments (provide a `pnpm seed:large` script and record timings in the README).
-- [ ] Red-flag inputs never reach the LLM (tested with a spy on the provider).
-- [ ] Invalid or malicious LLM output is rejected and the safe fallback is returned.
+- [x] Analytics endpoints respond quickly on a seeded dataset of 50,000 appointments (provide a `pnpm seed:large` script and record timings in the README).
+- [x] Red-flag inputs never reach the LLM (tested with a spy on the provider).
+- [x] Invalid or malicious LLM output is rejected and the safe fallback is returned.
 
 ### Phase 10: IPD-lite bed board and teleconsultation (choose by remaining time)
 
@@ -211,8 +211,8 @@ Use with: _"Execute Phase N from docs/PHASES.md. Follow docs/MASTER_SPEC.md and 
 
 **Acceptance**
 
-- [ ] Bed board shows live changes across two browsers.
-- [ ] (10B) Two browsers can complete a video call on localhost and unauthorised users are refused.
+- [x] Bed board shows live changes across two browsers.
+- [x] (10B) Two browsers can complete a video call on localhost and unauthorised users are refused.
 
 ### Phase 11: Hardening, testing, documentation and deployment
 

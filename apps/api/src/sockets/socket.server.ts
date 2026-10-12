@@ -6,6 +6,10 @@ import { verifyAccessToken, AccessTokenPayload } from "../modules/auth/token.uti
 import { env } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { eventBus } from "../common/events/eventBus.js";
+import { Appointment } from "../modules/appointments/appointment.model.js";
+import { Doctor } from "../modules/doctors/doctor.model.js";
+import { Patient } from "../modules/patients/patient.model.js";
+import { UserRole, AppointmentType } from "@medicare360/shared";
 
 export interface AuthenticatedSocket extends Socket {
   data: {
@@ -71,8 +75,124 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
 
     logger.debug({ userId: user.userId, role: user.role }, "Socket client connected");
 
-    // Auto-join personal room
+    // Auto-join personal room and staff rooms
     socket.join(`user:${user.userId}`);
+    if (user.role === UserRole.ADMIN || user.role === UserRole.RECEPTIONIST) {
+      socket.join("beds:live");
+    }
+
+    // Bed Board Live Room
+    socket.on("bed:subscribe", () => {
+      socket.join("beds:live");
+      socket.emit("bed:subscribed", { success: true });
+    });
+
+    socket.on("bed:unsubscribe", () => {
+      socket.leave("beds:live");
+    });
+
+    // WebRTC Teleconsultation Signalling
+    socket.on("tele:join", async (data: { appointmentId: string }) => {
+      try {
+        if (!data?.appointmentId) {
+          socket.emit("tele:error", { message: "Appointment ID is required" });
+          return;
+        }
+
+        const appt = await Appointment.findById(data.appointmentId);
+        if (!appt) {
+          socket.emit("tele:error", { message: "Appointment not found" });
+          return;
+        }
+
+        if (appt.type !== AppointmentType.TELE) {
+          socket.emit("tele:error", {
+            message: "Appointment is not scheduled for teleconsultation",
+          });
+          return;
+        }
+
+        let isAuthorized = false;
+        if (user.role === UserRole.ADMIN) {
+          isAuthorized = true;
+        } else if (user.role === UserRole.DOCTOR) {
+          const doc = await Doctor.findOne({ userId: user.userId });
+          if (doc && appt.doctorId?.toString() === doc._id.toString()) {
+            isAuthorized = true;
+          }
+        } else if (user.role === UserRole.PATIENT) {
+          const pat = await Patient.findOne({ userId: user.userId });
+          if (pat && appt.patientId?.toString() === pat._id.toString()) {
+            isAuthorized = true;
+          }
+        }
+
+        if (!isAuthorized) {
+          socket.emit("tele:error", {
+            message: "Unauthorized: You are not an assigned participant in this teleconsultation",
+          });
+          return;
+        }
+
+        const room = `tele:${data.appointmentId}`;
+        socket.join(room);
+        logger.info({ userId: user.userId, role: user.role, room }, "Joined teleconsultation room");
+
+        // Notify existing peer that a participant joined
+        socket.to(room).emit("tele:peer_joined", {
+          userId: user.userId,
+          role: user.role,
+        });
+
+        socket.emit("tele:joined", {
+          appointmentId: data.appointmentId,
+          role: user.role,
+        });
+      } catch (err) {
+        logger.error({ err }, "Error joining teleconsultation room");
+        socket.emit("tele:error", { message: "Internal signalling error" });
+      }
+    });
+
+    socket.on("tele:offer", (data: { appointmentId: string; sdp: unknown }) => {
+      if (data?.appointmentId && data?.sdp) {
+        socket.to(`tele:${data.appointmentId}`).emit("tele:offer", {
+          sdp: data.sdp,
+          fromUserId: user.userId,
+          fromRole: user.role,
+        });
+      }
+    });
+
+    socket.on("tele:answer", (data: { appointmentId: string; sdp: unknown }) => {
+      if (data?.appointmentId && data?.sdp) {
+        socket.to(`tele:${data.appointmentId}`).emit("tele:answer", {
+          sdp: data.sdp,
+          fromUserId: user.userId,
+          fromRole: user.role,
+        });
+      }
+    });
+
+    socket.on("tele:ice_candidate", (data: { appointmentId: string; candidate: unknown }) => {
+      if (data?.appointmentId && data?.candidate) {
+        socket.to(`tele:${data.appointmentId}`).emit("tele:ice_candidate", {
+          candidate: data.candidate,
+          fromUserId: user.userId,
+        });
+      }
+    });
+
+    socket.on("tele:leave", (data: { appointmentId: string }) => {
+      if (data?.appointmentId) {
+        const room = `tele:${data.appointmentId}`;
+        socket.leave(room);
+        socket.to(room).emit("tele:peer_left", {
+          userId: user.userId,
+          role: user.role,
+        });
+      }
+    });
 
     // Join doctor queue room
     socket.on(

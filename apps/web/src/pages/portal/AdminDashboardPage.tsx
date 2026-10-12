@@ -14,6 +14,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { AnalyticsDashboardTab } from "../../components/admin/AnalyticsDashboardTab.js";
+import { LiveBedBoard } from "../../components/ipd/LiveBedBoard.js";
 
 interface StaffUser {
   _id: string;
@@ -24,16 +25,6 @@ interface StaffUser {
   status: "ACTIVE" | "SUSPENDED";
   isVerified: boolean;
   createdAt: string;
-}
-
-interface HospitalBed {
-  _id: string;
-  bedNumber: string;
-  ward: string;
-  status: "FREE" | "OCCUPIED" | "CLEANING";
-  patientName?: string | null;
-  notes?: string | null;
-  admittedAt?: string | null;
 }
 
 interface AuditLogEntry {
@@ -79,13 +70,6 @@ export const AdminDashboardPage: React.FC = () => {
     consultationFee: 800,
   });
 
-  // Bed Board State
-  const [beds, setBeds] = useState<HospitalBed[]>([]);
-  const [isLoadingBeds, setIsLoadingBeds] = useState(true);
-  const [selectedBedToEdit, setSelectedBedToEdit] = useState<HospitalBed | null>(null);
-  const [editBedStatus, setEditBedStatus] = useState<"FREE" | "OCCUPIED" | "CLEANING">("FREE");
-  const [editBedPatientName, setEditBedPatientName] = useState("");
-
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [auditPage, setAuditPage] = useState(1);
@@ -125,22 +109,7 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [staffRoleFilter, staffSearch]);
 
-  // 2. Fetch Beds
-  const fetchBeds = useCallback(async () => {
-    setIsLoadingBeds(true);
-    try {
-      const res = await apiClient.get("/beds");
-      if (res.data?.success) {
-        setBeds(res.data.data.beds || []);
-      }
-    } catch {
-      // Fallback
-    } finally {
-      setIsLoadingBeds(false);
-    }
-  }, []);
-
-  // 3. Fetch Audit Logs
+  // 2. Fetch Audit Logs
   const fetchAuditLogs = useCallback(
     async (page = 1) => {
       setIsLoadingAudit(true);
@@ -165,7 +134,7 @@ export const AdminDashboardPage: React.FC = () => {
     [auditFilterAction, auditFilterResource]
   );
 
-  // 4. Fetch Settings
+  // 3. Fetch Settings
   const fetchSettings = useCallback(async () => {
     try {
       const res = await apiClient.get("/settings");
@@ -179,10 +148,9 @@ export const AdminDashboardPage: React.FC = () => {
 
   useEffect(() => {
     void fetchStaff();
-    void fetchBeds();
     void fetchAuditLogs(auditPage);
     void fetchSettings();
-  }, [fetchStaff, fetchBeds, fetchAuditLogs, fetchSettings, auditPage]);
+  }, [fetchStaff, fetchAuditLogs, fetchSettings, auditPage]);
 
   // Toggle user status
   const handleToggleUserStatus = async (user: StaffUser) => {
@@ -217,21 +185,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  // Update Bed Status
-  const handleUpdateBed = async () => {
-    if (!selectedBedToEdit) return;
-    try {
-      await apiClient.patch(`/beds/${selectedBedToEdit._id}/status`, {
-        status: editBedStatus,
-        patientName: editBedStatus === "OCCUPIED" ? editBedPatientName : undefined,
-      });
-      setSelectedBedToEdit(null);
-      await fetchBeds();
-    } catch {
-      alert("Failed to update bed status.");
-    }
-  };
-
   // Save Settings
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,20 +200,6 @@ export const AdminDashboardPage: React.FC = () => {
       setIsSavingSettings(false);
     }
   };
-
-  // Group beds by ward
-  const wardsGrouped = beds.reduce<Record<string, HospitalBed[]>>((acc, bed) => {
-    if (!acc[bed.ward]) acc[bed.ward] = [];
-    acc[bed.ward]!.push(bed);
-    return acc;
-  }, {});
-
-  const totalBedsCount = beds.length;
-  const occupiedBedsCount = beds.filter((b) => b.status === "OCCUPIED").length;
-  const freeBedsCount = beds.filter((b) => b.status === "FREE").length;
-  const cleaningBedsCount = beds.filter((b) => b.status === "CLEANING").length;
-  const occupancyRate =
-    totalBedsCount > 0 ? Math.round((occupiedBedsCount / totalBedsCount) * 100) : 0;
 
   return (
     <div style={{ background: "var(--bg-main)", minHeight: "100vh", padding: "2rem 0" }}>
@@ -746,314 +685,7 @@ export const AdminDashboardPage: React.FC = () => {
         {/* --------------------------------------------------------------- */}
         {/* TAB 2: IPD BED & WARD OCCUPANCY MAP */}
         {/* --------------------------------------------------------------- */}
-        {activeTab === "BEDS" && (
-          <div>
-            {/* KPI Summary Cards */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "1.25rem",
-                marginBottom: "1.75rem",
-              }}
-            >
-              <div className="card" style={{ padding: "1.25rem" }}>
-                <span
-                  style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", fontWeight: 600 }}
-                >
-                  TOTAL IPD BEDS
-                </span>
-                <h3 style={{ fontSize: "2rem", fontWeight: 800, margin: "0.35rem 0" }}>
-                  {totalBedsCount}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Across 4 Hospital Wards
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.25rem" }}>
-                <span style={{ fontSize: "0.8125rem", color: "#10b981", fontWeight: 600 }}>
-                  AVAILABLE BEDS
-                </span>
-                <h3
-                  style={{
-                    fontSize: "2rem",
-                    fontWeight: 800,
-                    color: "#10b981",
-                    margin: "0.35rem 0",
-                  }}
-                >
-                  {freeBedsCount}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Ready for admission
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.25rem" }}>
-                <span style={{ fontSize: "0.8125rem", color: "#ef4444", fontWeight: 600 }}>
-                  OCCUPIED BEDS
-                </span>
-                <h3
-                  style={{
-                    fontSize: "2rem",
-                    fontWeight: 800,
-                    color: "#ef4444",
-                    margin: "0.35rem 0",
-                  }}
-                >
-                  {occupiedBedsCount}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Admitted inpatients
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.25rem" }}>
-                <span style={{ fontSize: "0.8125rem", color: "#3b82f6", fontWeight: 600 }}>
-                  CLEANING BEDS
-                </span>
-                <h3
-                  style={{
-                    fontSize: "2rem",
-                    fontWeight: 800,
-                    color: "#3b82f6",
-                    margin: "0.35rem 0",
-                  }}
-                >
-                  {cleaningBedsCount}
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Sanitization in progress
-                </span>
-              </div>
-              <div className="card" style={{ padding: "1.25rem" }}>
-                <span
-                  style={{ fontSize: "0.8125rem", color: "var(--primary-700)", fontWeight: 600 }}
-                >
-                  OCCUPANCY RATE
-                </span>
-                <h3
-                  style={{
-                    fontSize: "2rem",
-                    fontWeight: 800,
-                    color: "var(--primary-700)",
-                    margin: "0.35rem 0",
-                  }}
-                >
-                  {occupancyRate}%
-                </h3>
-                <span style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                  Target &lt; 85%
-                </span>
-              </div>
-            </div>
-
-            {/* Wards Visualization */}
-            {isLoadingBeds ? (
-              <div style={{ padding: "3rem", textAlign: "center" }}>
-                <div className="skeleton" style={{ height: "200px", borderRadius: "12px" }} />
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
-                {Object.entries(wardsGrouped).map(([wardName, wardBeds]) => (
-                  <div key={wardName} className="card" style={{ padding: "1.5rem" }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      <h3 style={{ fontSize: "1.125rem", fontWeight: 800, margin: 0 }}>
-                        {wardName}
-                      </h3>
-                      <span
-                        style={{
-                          fontSize: "0.8125rem",
-                          color: "var(--text-secondary)",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {wardBeds.filter((b) => b.status === "FREE").length} / {wardBeds.length}{" "}
-                        Free
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
-                        gap: "1rem",
-                      }}
-                    >
-                      {wardBeds.map((bed) => {
-                        const isFree = bed.status === "FREE";
-                        const isCleaning = bed.status === "CLEANING";
-                        return (
-                          <div
-                            key={bed._id}
-                            onClick={() => {
-                              setSelectedBedToEdit(bed);
-                              setEditBedStatus(bed.status);
-                              setEditBedPatientName(bed.patientName || "");
-                            }}
-                            style={{
-                              border: `2px solid ${
-                                isFree ? "#10b981" : isCleaning ? "#3b82f6" : "#ef4444"
-                              }`,
-                              background: isFree
-                                ? "rgba(16, 185, 129, 0.08)"
-                                : isCleaning
-                                  ? "rgba(59, 130, 246, 0.08)"
-                                  : "rgba(239, 68, 68, 0.08)",
-                              borderRadius: "12px",
-                              padding: "1rem 0.75rem",
-                              textAlign: "center",
-                              cursor: "pointer",
-                              transition: "transform 0.15s ease",
-                            }}
-                          >
-                            <BedIcon
-                              size={24}
-                              style={{
-                                color: isFree ? "#10b981" : isCleaning ? "#3b82f6" : "#ef4444",
-                                margin: "0 auto 0.4rem auto",
-                              }}
-                            />
-                            <div style={{ fontWeight: 800, fontSize: "0.9375rem" }}>
-                              {bed.bedNumber}
-                            </div>
-                            <span
-                              style={{
-                                fontSize: "0.6875rem",
-                                fontWeight: 700,
-                                textTransform: "uppercase",
-                                color: isFree ? "#10b981" : isCleaning ? "#3b82f6" : "#ef4444",
-                                display: "block",
-                                marginTop: "0.2rem",
-                              }}
-                            >
-                              {bed.status}
-                            </span>
-                            {bed.patientName && (
-                              <div
-                                style={{
-                                  fontSize: "0.6875rem",
-                                  color: "var(--text-main)",
-                                  fontWeight: 600,
-                                  marginTop: "0.3rem",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {bed.patientName}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Bed Status Quick Edit Modal */}
-            {selectedBedToEdit && (
-              <div
-                style={{
-                  position: "fixed",
-                  inset: 0,
-                  background: "rgba(0, 0, 0, 0.6)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  zIndex: 50,
-                  padding: "1rem",
-                }}
-              >
-                <div
-                  className="card"
-                  style={{ maxWidth: "440px", width: "100%", padding: "1.75rem" }}
-                >
-                  <h3 style={{ fontSize: "1.25rem", fontWeight: 800, margin: "0 0 0.5rem 0" }}>
-                    Update Bed {selectedBedToEdit.bedNumber} ({selectedBedToEdit.ward})
-                  </h3>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "1rem",
-                      marginTop: "1rem",
-                    }}
-                  >
-                    <div>
-                      <label
-                        style={{
-                          fontSize: "0.75rem",
-                          fontWeight: 600,
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        Bed Status
-                      </label>
-                      <select
-                        className="input"
-                        value={editBedStatus}
-                        onChange={(e) =>
-                          setEditBedStatus(e.target.value as "FREE" | "OCCUPIED" | "CLEANING")
-                        }
-                      >
-                        <option value="FREE">FREE - Ready for patient</option>
-                        <option value="OCCUPIED">OCCUPIED - Admitted</option>
-                        <option value="CLEANING">CLEANING - Sanitization in progress</option>
-                      </select>
-                    </div>
-
-                    {editBedStatus === "OCCUPIED" && (
-                      <div>
-                        <label
-                          style={{
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          Admitted Patient Name
-                        </label>
-                        <input
-                          type="text"
-                          className="input"
-                          placeholder="e.g. Anand Mahindra"
-                          value={editBedPatientName}
-                          onChange={(e) => setEditBedPatientName(e.target.value)}
-                        />
-                      </div>
-                    )}
-
-                    <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.5rem" }}>
-                      <button
-                        onClick={handleUpdateBed}
-                        className="btn btn-primary"
-                        style={{ flex: 1, padding: "0.6rem" }}
-                      >
-                        Save Status
-                      </button>
-                      <button
-                        onClick={() => setSelectedBedToEdit(null)}
-                        className="btn btn-secondary"
-                        style={{ padding: "0.6rem 1rem" }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        {activeTab === "BEDS" && <LiveBedBoard userRole="ADMIN" />}
 
         {/* --------------------------------------------------------------- */}
         {/* TAB 3: IMMUTABLE AUDIT LOG INSPECTOR */}

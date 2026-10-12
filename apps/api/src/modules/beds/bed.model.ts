@@ -6,8 +6,13 @@ export interface IBed extends Document {
   bedNumber: string;
   ward: string;
   departmentId?: mongoose.Types.ObjectId | null;
+  dailyRate: number;
   status: BedStatus;
+  currentAdmissionId?: mongoose.Types.ObjectId | null;
+  patientId?: mongoose.Types.ObjectId | null;
   patientName?: string | null;
+  patientPhone?: string | null;
+  doctorId?: mongoose.Types.ObjectId | null;
   notes?: string | null;
   admittedAt?: Date | null;
   createdAt: Date;
@@ -33,16 +38,42 @@ const BedSchema = new Schema<IBed>(
       ref: "Department",
       default: null,
     },
+    dailyRate: {
+      type: Number,
+      required: true,
+      default: 1500,
+      min: 0,
+    },
     status: {
       type: String,
       enum: Object.values(BedStatus),
       default: BedStatus.FREE,
       index: true,
     },
+    currentAdmissionId: {
+      type: Schema.Types.ObjectId,
+      ref: "Admission",
+      default: null,
+    },
+    patientId: {
+      type: Schema.Types.ObjectId,
+      ref: "Patient",
+      default: null,
+    },
     patientName: {
       type: String,
       default: null,
       trim: true,
+    },
+    patientPhone: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    doctorId: {
+      type: Schema.Types.ObjectId,
+      ref: "Doctor",
+      default: null,
     },
     notes: {
       type: String,
@@ -58,5 +89,7 @@ const BedSchema = new Schema<IBed>(
     timestamps: true,
   }
 );
+
+BedSchema.index({ ward: 1, status: 1 });
 
 export const Bed: Model<IBed> = mongoose.model<IBed>("Bed", BedSchema);

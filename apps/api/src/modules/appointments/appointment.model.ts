@@ -17,6 +17,8 @@ export interface IAppointment extends Document {
   cancelledAt?: Date | null;
   rescheduledToAppointmentId?: mongoose.Types.ObjectId | null;
   noShowRisk?: number | null;
+  fee?: number | null;
+  paymentStatus?: string | null;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -95,6 +97,14 @@ const AppointmentSchema = new Schema<IAppointment>(
     noShowRisk: {
       type: Number,
       default: null,
+    },
+    fee: {
+      type: Number,
+      default: null,
+    },
+    paymentStatus: {
+      type: String,
+      default: "PENDING",
     },
     createdBy: {
       type: Schema.Types.ObjectId,

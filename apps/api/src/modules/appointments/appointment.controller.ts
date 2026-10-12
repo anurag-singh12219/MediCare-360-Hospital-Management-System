@@ -173,4 +173,81 @@ export class AppointmentController {
       next(error);
     }
   }
+
+  static async getTeleconsultRoom(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthorized();
+      const appointment = await Appointment.findById(req.params.id)
+        .populate({
+          path: "doctorId",
+          populate: { path: "userId", select: "fullName" },
+        })
+        .populate({
+          path: "patientId",
+          populate: { path: "userId", select: "fullName" },
+        });
+
+      if (!appointment) throw AppError.notFound("Appointment not found");
+
+      if (appointment.type !== "TELE") {
+        throw AppError.badRequest("This appointment is not scheduled for teleconsultation");
+      }
+
+      // Authorization check
+      let isAuthorized = false;
+      const participantRole = req.user.role;
+
+      if (req.user.role === UserRole.ADMIN) {
+        isAuthorized = true;
+      } else if (req.user.role === UserRole.DOCTOR) {
+        const doctor = await Doctor.findOne({ userId: req.user.userId });
+        if (doctor && appointment.doctorId?._id.toString() === doctor._id.toString()) {
+          isAuthorized = true;
+        }
+      } else if (req.user.role === UserRole.PATIENT) {
+        const patient = await Patient.findOne({ userId: req.user.userId });
+        if (patient && appointment.patientId?._id.toString() === patient._id.toString()) {
+          isAuthorized = true;
+        }
+      }
+
+      if (!isAuthorized) {
+        throw AppError.forbidden(
+          "Access denied: You are not an authorized participant in this teleconsultation"
+        );
+      }
+
+      const doctorUser = (appointment.doctorId as unknown as { userId?: { fullName?: string } })
+        ?.userId;
+      const patientUser = (appointment.patientId as unknown as { userId?: { fullName?: string } })
+        ?.userId;
+
+      const startAt = new Date(appointment.startAt);
+      const windowStart = new Date(startAt.getTime() - 4 * 3600000);
+      const windowEnd = new Date(startAt.getTime() + 4 * 3600000);
+      const now = new Date();
+      const isWithinWindow = now >= windowStart && now <= windowEnd;
+
+      res.status(200).json({
+        success: true,
+        data: {
+          appointmentId: appointment._id.toString(),
+          doctorName: doctorUser?.fullName || "Attending Doctor",
+          patientName: patientUser?.fullName || "Patient",
+          participantRole,
+          isEligible: isWithinWindow,
+          iceServers: [
+            {
+              urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"],
+            },
+          ],
+          isCallActive: true,
+          callWindowStart: windowStart.toISOString(),
+          callWindowEnd: windowEnd.toISOString(),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }

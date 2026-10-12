@@ -150,3 +150,32 @@
   1. Life-critical systems must employ deterministic rule-based safety gates before dispatching to generative LLM providers. In our test suite, vitest spies verify that the LLM provider is invoked 0 times when emergency red-flag symptoms are presented.
   2. Compound indexes (`{ status: 1, startAt: 1, doctorId: 1 }`, `{ patientId: 1, status: 1 }`, `{ startAt: 1, status: 1 }`) are essential to ensure MongoDB pipelines execute as index-covered scans even across 50,000+ historical records.
   3. No-show scoring must be transparent and explainable heuristic logic rather than black-box claims to preserve clinical trust and administrative accountability.
+
+### Phase 10: IPD-Lite Bed Board & Concurrency, and WebRTC Teleconsultation
+
+- **What was built:** An inpatient bed allocation and lifecycle management engine and a secure, peer-to-peer WebRTC teleconsultation system:
+  1. **Atomic Inpatient Admission & Concurrency Protection**:
+     - MongoDB compare-and-swap update via `findOneAndUpdate({ _id: bedId, status: BedStatus.FREE }, { status: BedStatus.OCCUPIED })`.
+     - In simultaneous race conditions admitting different patients to the exact same bed, exactly ONE request commits (201 Created) and the other is rejected with 409 Conflict.
+  2. **Inpatient Ward Lifecycle & Automated Billing**:
+     - Ward pricing tiers (`GENERAL_MALE: 1500`, `GENERAL_FEMALE: 1500`, `SEMI_PRIVATE: 2800`, `PRIVATE: 4500`, `ICU: 8500`, `EMERGENCY: 2000`).
+     - Ward transfers atomically free the source bed for sanitization and transfer patient to the new bed, updating the admission transfer history.
+     - Discharge automatically calculates duration (minimum 1 day ceiling), generates an itemized sequential tax invoice (`INV-YYYY-XXXXX`) via `InvoiceService` with 18% GST, and transitions the bed to `CLEANING`.
+     - Automated PDFKit discharge summary generator streaming `%PDF-` with hospital accreditation, diagnosis, course in hospital, discharge vitals, doctor sign-off, and QR verification codes.
+     - Housekeeping sanitization endpoint (`PATCH /api/v1/beds/:id/clean`) returning cleaned beds to `FREE`.
+  3. **Real-Time Visual Ward Board (`LiveBedBoard`)**:
+     - Integrated in Admin Dashboard (`/portal/admin`) with live occupancy statistics cards (Total Beds, Available, Occupied, Under Cleaning, Occupancy Rate %).
+     - Interactive color-coded bed map synchronized in real time across browsers over Socket.IO events (`bed:updated`, `bed:admitted`, `bed:transferred`, `bed:discharged`, `bed:cleaned`).
+     - Action modals for Admission, Ward Transfer, Discharge & Invoice review, and Bed Sanitization.
+  4. **WebRTC Teleconsultation System (`TeleconsultPage`)**:
+     - REST room gating endpoint (`GET /api/v1/appointments/:id/teleconsult`) validating user authentication and verifying the call is within the scheduled appointment window (±4 hours).
+     - Secure Socket.IO signalling exchange (`tele:join`, `tele:offer`, `tele:answer`, `tele:ice_candidate`, `tele:leave`) restricted to the attending doctor and patient. Intruder attempts are rejected with 403 Forbidden.
+     - Dual HD video streams (remote participant and local picture-in-picture) with mic mute and camera toggle controls.
+     - In-call clinical workspace panel allowing attending doctors to record vital signs and clinical consultation notes simultaneously during the video call.
+     - Direct "Join Video Room" navigation buttons in Patient Appointments (`MyAppointmentsPage`) and Doctor Workspace (`DoctorWorkspacePage`).
+- **Why this architecture:** Hospital IPD wards cannot tolerate double-allocations during emergency admissions. Using database-level atomic compare-and-swap operations guarantees absolute consistency without requiring external distributed lock managers (e.g., Redlock). For teleconsultations, peer-to-peer WebRTC audio/video keeps sensitive patient streams off application servers, reducing infrastructure cost and latency while preserving DPDP privacy.
+- **Key takeaways:**
+  1. Atomic document updates with filter preconditions (`findOneAndUpdate({ _id, status: FREE })`) are the cleanest and most resilient mechanism for preventing reservation races in MongoDB.
+  2. PDF generation with streaming engines like PDFKit requires explicitly finalizing `doc.end()` and listening on stream chunks to deliver valid `%PDF-` binary payloads to clients.
+  3. In WebRTC P2P systems, public STUN servers handle standard consumer NATs, but enterprise hospital networks behind symmetric NATs require TURN relay servers as documented in ADR 0011.
+

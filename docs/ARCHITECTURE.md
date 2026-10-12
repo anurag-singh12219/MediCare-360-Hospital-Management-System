@@ -195,3 +195,30 @@ Every API domain module follows a strict 4-layer architecture:
     - `GeminiTriageProvider`: REST client connecting to Google Gemini 1.5 Flash using structured JSON generation.
   - **DPDP Act 2023 Compliance**: Zero persistence of raw patient symptom text in any database or audit log.
   - **Patient AI Triage Interface (`/triage`)**: Multi-lingual conversational intake wizard with symptom presets, high-contrast emergency takeover alerts, and direct specialist booking routing to `/doctors?department=[slug]`.
+
+## 14. IPD Bed Management and WebRTC Teleconsultation Architecture (Phase 10)
+
+- **Atomic IPD-Lite Bed Management**:
+  - **Models**: `Bed` (`apps/api/src/modules/beds/bed.model.ts`) with ward pricing, compound index `{ ward: 1, status: 1 }`, and active patient association; `Admission` (`apps/api/src/modules/beds/admission.model.ts`) with ward transfer history, total stay duration, and billing invoice references.
+  - **Atomic Compare-and-Swap Admission**: Implemented via `Bed.findOneAndUpdate({ _id: bedId, status: BedStatus.FREE }, { $set: { status: BedStatus.OCCUPIED, ... } })`. Guarantees exactly one success (201 Created) and one failure (409 Conflict) under simultaneous admission race conditions without external locking overhead.
+  - **Ward Transfer Protocol**: Atomically frees the source bed (setting it to `CLEANING`), acquires the target bed, records daily rate adjustments, and pushes an entry to the admission transfer history ledger.
+  - **Discharge & Automated Tax Billing**: Computes total stay duration (minimum 1 day rounding), applies ward daily rates, automatically generates a sequential tax invoice (`INV-YYYY-XXXXX`) via `InvoiceService` with 18% GST, and marks the bed for sanitization.
+  - **NABH-Compliant Discharge Summary PDF**: Implemented via `DischargePdfService` streaming binary `%PDF-` with hospital branding, clinical diagnosis, hospital course, discharge vitals, physician sign-off, and QR verification codes.
+  - **Turnover & Cleaning Protocol**: Dedicated endpoint (`PATCH /api/v1/beds/:id/clean`) allowing housekeeping to return sanitized beds to `FREE` status.
+
+- **Real-Time Visual Ward Board (`LiveBedBoard`)**:
+  - Rendered in Admin and Reception portals with live KPI occupancy cards (Total Beds, Available, Occupied, Under Cleaning, Occupancy Rate %).
+  - Ward filter pills (`ALL`, `GENERAL_MALE`, `GENERAL_FEMALE`, `ICU`, `EMERGENCY`, etc.).
+  - Color-coded bed tiles with patient info, admission diagnosis, daily rate, and quick modal triggers for Admit, Transfer, Discharge, and Bed Sanitization.
+  - Real-time multi-browser synchronization over Socket.IO events (`bed:updated`, `bed:admitted`, `bed:transferred`, `bed:discharged`, `bed:cleaned`).
+
+- **Secure WebRTC Teleconsultation System (`TeleconsultPage`)**:
+  - **Access & Window Gating**: REST endpoint `GET /api/v1/appointments/:id/teleconsult` validates authentication and ensures the current time falls within the appointment call window (±4 hours).
+  - **Socket.IO Signalling Protocol**: Full peer handshake over events `tele:join`, `tele:offer`, `tele:answer`, `tele:ice_candidate`, and `tele:leave`. Unauthorized third parties are rejected with 403 Forbidden / `tele:error`.
+  - **Public STUN Traversal**: Configured with Google public STUN servers (`stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`) with architectural documentation on TURN fallback for enterprise symmetric NATs.
+  - **Clinical Teleconsultation UI**:
+    - Dual local (picture-in-picture) and remote HD video feeds with audio mute and camera toggles.
+    - Active call session timer and connection status pill.
+    - Side-by-side doctor clinical workspace panel for recording vital signs, observation notes, and consultation findings simultaneously during live video.
+    - Integrated "Join Video Room" buttons in Patient Appointments (`MyAppointmentsPage`) and Doctor Workspace (`DoctorWorkspacePage`).
+

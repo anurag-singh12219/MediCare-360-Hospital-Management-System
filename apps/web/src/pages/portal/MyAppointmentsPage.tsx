@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { apiClient } from "../../api/client.js";
-import { Calendar, FileText, Activity, XCircle } from "lucide-react";
+import { Calendar, FileText, Activity, XCircle, Video } from "lucide-react";
 
 interface Appointment {
   id: string;
@@ -277,7 +277,22 @@ export const MyAppointmentsPage: React.FC = () => {
                       flexWrap: "wrap",
                     }}
                   >
-                    {app.status === "BOOKED" && (
+                    {app.type === "TELE" &&
+                      (app.status === "BOOKED" || app.status === "CONFIRMED") && (
+                        <Link
+                          to={`/teleconsult/${app.id || (app as unknown as { _id?: string })._id}`}
+                          className="btn btn-primary btn-sm"
+                          style={{
+                            background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                            borderColor: "#0284c7",
+                          }}
+                        >
+                          <Video size={15} />
+                          <span>Join Video Room</span>
+                        </Link>
+                      )}
+
+                    {app.status === "BOOKED" && app.type !== "TELE" && (
                       <Link to={`/portal/queue`} className="btn btn-primary btn-sm">
                         <Activity size={15} />
                         <span>Track Live Queue</span>
