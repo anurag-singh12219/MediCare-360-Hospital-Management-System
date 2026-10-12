@@ -11,7 +11,7 @@ export const EnvSchema = z.object({
   MONGODB_URI: z
     .string()
     .min(1, "MONGODB_URI is required")
-    .default("mongodb://localhost:27017/medicare360?replicaSet=rs0"),
+    .default("mongodb://localhost:27017/medicare360?directConnection=true"),
   REDIS_URL: z.string().min(1, "REDIS_URL is required").default("redis://localhost:6379"),
   JWT_ACCESS_SECRET: z
     .string()

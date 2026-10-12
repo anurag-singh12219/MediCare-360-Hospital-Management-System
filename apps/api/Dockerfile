@@ -25,5 +25,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/packages/shared/node_modules ./packages/shared/node_modules
 
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 4000
 CMD ["node", "apps/api/dist/server.js"]

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { AppointmentController } from "./appointment.controller.js";
 import { requireAuth, requireRole } from "../../common/middleware/auth.js";
 import { validate } from "../../common/middleware/validate.js";
+import { bookingRateLimiter } from "../../common/middleware/rateLimit.js";
 import {
   HoldSlotInputSchema,
   ConfirmOnlineBookingInputSchema,
@@ -15,6 +16,7 @@ const router: Router = Router();
 
 router.post(
   "/hold",
+  bookingRateLimiter,
   requireAuth,
   validate({ body: HoldSlotInputSchema }),
   AppointmentController.holdSlot

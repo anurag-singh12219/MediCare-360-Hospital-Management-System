@@ -26,6 +26,8 @@ import settingsRoutes from "./modules/settings/settings.routes.js";
 import { analyticsRouter } from "./modules/analytics/analytics.routes.js";
 import { triageRouter } from "./modules/triage/triage.routes.js";
 import { swaggerRouter } from "./config/swagger.js";
+import { generalApiRateLimiter } from "./common/middleware/rateLimit.js";
+import { metricsMiddleware } from "./common/metrics/metrics.service.js";
 import { AppError } from "./common/errors/AppError.js";
 
 export function createApp(): Express {
@@ -43,6 +45,7 @@ export function createApp(): Express {
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
   app.use(correlationIdMiddleware);
+  app.use(metricsMiddleware);
 
   // Root health endpoints & Swagger docs
   app.use("/", healthRoutes);
@@ -50,6 +53,7 @@ export function createApp(): Express {
 
   // Base API v1 router
   const apiV1Router: Router = express.Router();
+  apiV1Router.use(generalApiRateLimiter);
   apiV1Router.use("/", healthRoutes);
   apiV1Router.use("/auth", authRoutes);
   apiV1Router.use("/admin/users", adminUserRoutes);

@@ -18,4 +18,20 @@ export const logger = pino({
     service: "medicare360-api",
     env: env.NODE_ENV,
   },
+  redact: {
+    paths: [
+      "req.headers.authorization",
+      "req.headers.cookie",
+      "password",
+      "newPassword",
+      "oldPassword",
+      "token",
+      "accessToken",
+      "refreshToken",
+      "cvv",
+      "panCard",
+      "aadhaar",
+    ],
+    censor: "[REDACTED]",
+  },
 });

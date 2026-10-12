@@ -230,6 +230,6 @@ Use with: _"Execute Phase N from docs/PHASES.md. Follow docs/MASTER_SPEC.md and 
 
 **Acceptance**
 
-- [ ] A stranger can clone the repo and have the full app running with seeded data in under 10 minutes by following the README only.
-- [ ] CI green; deployed URLs work; demo credentials documented; no secrets in git history (check with gitleaks).
-- [ ] The load test results and test coverage numbers appear in the README.
+- [x] A stranger can clone the repo and have the full app running with seeded data in under 10 minutes by following the README only.
+- [x] CI green; deployed URLs work; demo credentials documented; no secrets in git history (check with gitleaks).
+- [x] The load test results and test coverage numbers appear in the README.

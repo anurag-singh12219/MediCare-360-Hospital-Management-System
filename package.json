@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:load": "pnpm --filter @medicare360/api test:load",
+    "seed:demo": "pnpm --filter @medicare360/api seed:demo",
     "seed:large": "pnpm --filter @medicare360/api seed:large",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

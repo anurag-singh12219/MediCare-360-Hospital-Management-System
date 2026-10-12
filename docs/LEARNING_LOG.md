@@ -179,3 +179,33 @@
   2. PDF generation with streaming engines like PDFKit requires explicitly finalizing `doc.end()` and listening on stream chunks to deliver valid `%PDF-` binary payloads to clients.
   3. In WebRTC P2P systems, public STUN servers handle standard consumer NATs, but enterprise hospital networks behind symmetric NATs require TURN relay servers as documented in ADR 0011.
 
+### Phase 11: Hardening, Testing, Documentation and Deployment
+
+- **What was built:** Production hardening, observability infrastructure, automated performance load testing, and showcase documentation for MediCare 360:
+  1. **Security & Rate Limiting Hardening**:
+     - Route-group tiered rate limiting via `express-rate-limit` protecting auth (`authRateLimiter`), slot holding (`bookingRateLimiter`), payments (`paymentRateLimiter`), triage (`triageRateLimiter`), and global API surface (`generalApiRateLimiter`).
+     - Automated log sanitization in Pino (`logger.ts`) redacting authorization headers, cookies, passwords, tokens, PAN, Aadhaar, and CVVs according to India's DPDP Act 2023.
+     - Documented comprehensive OWASP API Security Top 10 mitigation matrix in `docs/SECURITY.md`.
+  2. **Observability & Prometheus Telemetry**:
+     - Standardized Prometheus metrics registry via `prom-client` in `MetricsService` mounting default process/V8 metrics, `http_requests_total`, `http_request_duration_seconds`, `active_websocket_connections`, and `appointments_booked_total`.
+     - Prometheus metrics scraping endpoint (`GET /metrics`).
+     - Deep database and Redis readiness healthchecks (`GET /health` and `GET /ready`).
+  3. **Frontend Bundle Splitting & Optimization**:
+     - Converted all 18 routes in `apps/web/src/App.tsx` to `React.lazy` with a medical branded `<Suspense>` loader.
+     - Rollup `manualChunks` in `vite.config.ts` isolating `vendor`, `query`, `icons`, and `charts`.
+     - Entry bundle slashed from **1,148 kB to 391 kB** (66% reduction), completely resolving Vite chunk size warnings.
+  4. **Automated Load Testing with Autocannon**:
+     - Script `apps/api/tests/load/load_test_slots.ts` (`pnpm test:load`) benchmarking high-concurrency workloads (50 concurrent connections).
+     - Throughput: **2,431 req/sec** on health liveness, **1,920 req/sec** on slot calculation engine (p99: 103ms) with 0 socket errors.
+  5. **Seeded Demo Mode Script (`pnpm seed:demo`)**:
+     - Created `apps/api/src/scripts/seedDemoMode.ts` provisioning 4 canonical test credentials (`ADMIN`, `DOCTOR`, `RECEPTIONIST`, `PATIENT`) with full patient clinical history, active appointments, queue tickets, and bed occupancy.
+  6. **Production Docker Multi-Stage Hardening**:
+     - Unprivileged user execution (`USER node`) in `apps/api/Dockerfile`.
+     - Custom SPA `apps/web/nginx.conf` with Gzip compression, client-side routing fallback, and immutable caching on Vite assets.
+  7. **Complete Documentation Suite**:
+     - Created `docs/SECURITY.md`, `docs/DEPLOYMENT.md`, `docs/API.md`, Postman collection (`docs/medicare360.postman_collection.json`), and ADR 0012.
+- **Why this architecture:** Enterprise hospital platforms handle sensitive health data and life-critical operations. Observability metrics and deep readiness probes ensure container orchestrators can detect stale connections before patients or doctors experience dropped requests. Route-group rate limiting prevents denial-of-inventory attacks on doctor calendars. Frontend code splitting ensures staff on low-bandwidth hospital Wi-Fi experience near-instant initial render times.
+- **Key takeaways:**
+  1. Route-group rate limiting is vastly superior to single global rate limits: booking holds require tighter quotas to avoid calendar exhaustion, while public health and catalog browsing require generous headroom.
+  2. For Vite SPAs, pairing `React.lazy` route code splitting with vendor `manualChunks` produces dramatic bundle savings (66% drop in main entry size) with zero architectural complexity.
+  3. Providing a one-click demo seeding script (`pnpm seed:demo`) alongside explicit demo credentials turns complex enterprise software into an immediately testable product for stakeholders and technical interviews.

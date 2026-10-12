@@ -1,0 +1,228 @@
+{
+  "info": {
+    "name": "MediCare 360 - Complete API Collection (v1.0.0)",
+    "_postman_id": "c1f7a8b9-4321-4f1b-b289-medicare360api",
+    "description": "Production API endpoints for MediCare 360 Hospital Management System, featuring RBAC auth, slot holding, queue management, EMR, and observability.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@medicare360.com\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login Doctor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"doctor.vikram@medicare360.com\",\n  \"password\": \"Doctor@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login Patient",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"patient.anand@medicare360.com\",\n  \"password\": \"Patient@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Doctors & Availability",
+      "item": [
+        {
+          "name": "Get Doctors Catalog",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/doctors", "host": ["{{baseUrl}}"], "path": ["doctors"] }
+          }
+        },
+        {
+          "name": "Get Doctor Available Slots",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/doctors/:id/slots?date=2026-10-15",
+              "host": ["{{baseUrl}}"],
+              "path": ["doctors", ":id", "slots"],
+              "variable": [{ "key": "id", "value": "doctor_id_here" }],
+              "query": [{ "key": "date", "value": "2026-10-15" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Appointments & Booking",
+      "item": [
+        {
+          "name": "Hold Slot (5m Lock)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": \"doctor_id_here\",\n  \"startAt\": \"2026-10-15T10:00:00.000Z\",\n  \"endAt\": \"2026-10-15T10:30:00.000Z\",\n  \"type\": \"CONSULT\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/appointments/hold",
+              "host": ["{{baseUrl}}"],
+              "path": ["appointments", "hold"]
+            }
+          }
+        },
+        {
+          "name": "Get My Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/my",
+              "host": ["{{baseUrl}}"],
+              "path": ["appointments", "my"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Queue & Bed Management",
+      "item": [
+        {
+          "name": "Get Live Queue",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/queue/live",
+              "host": ["{{baseUrl}}"],
+              "path": ["queue", "live"]
+            }
+          }
+        },
+        {
+          "name": "Get Hospital Bed Matrix",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/beds", "host": ["{{baseUrl}}"], "path": ["beds"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. AI Triage & Health",
+      "item": [
+        {
+          "name": "Emergency AI Symptom Triage",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symptoms\": \"Sudden severe chest pain radiating to left shoulder and cold sweat for 20 minutes\",\n  \"age\": 52,\n  \"gender\": \"MALE\",\n  \"knownConditions\": [\"Hypertension\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/triage/analyze",
+              "host": ["{{baseUrl}}"],
+              "path": ["triage", "analyze"]
+            }
+          }
+        },
+        {
+          "name": "System Health Liveness",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:4000/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "4000",
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "System Readiness (DB + Redis)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:4000/ready",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "4000",
+              "path": ["ready"]
+            }
+          }
+        },
+        {
+          "name": "Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:4000/metrics",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "4000",
+              "path": ["metrics"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

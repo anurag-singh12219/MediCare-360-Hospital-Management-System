@@ -109,6 +109,7 @@ MediCare 360 required two core clinical hospital capabilities to execute Phase 1
 ## Consequences
 
 ### Positive
+
 - Zero double-admission race conditions verified by automated concurrency stress tests.
 - Instantaneous multi-user bed status visibility across hospital workstations without manual page reloads.
 - Seamless end-to-end IPD revenue cycle: admissions directly create itemized GST invoices upon discharge.
@@ -116,5 +117,6 @@ MediCare 360 required two core clinical hospital capabilities to execute Phase 1
 - Attending physicians can document electronic clinical notes simultaneously during live video calls.
 
 ### Negative / Trade-offs
+
 - Pure WebRTC P2P requires fallback TURN infrastructure in enterprise environments with restrictive firewalls.
 - In-memory WebSocket connections require Redis adapter (`@socket.io/redis-adapter`) when clustering API servers across multiple instances (already provided in Phase 0 architecture).

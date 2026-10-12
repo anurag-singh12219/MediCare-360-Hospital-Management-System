@@ -222,3 +222,27 @@ Every API domain module follows a strict 4-layer architecture:
     - Side-by-side doctor clinical workspace panel for recording vital signs, observation notes, and consultation findings simultaneously during live video.
     - Integrated "Join Video Room" buttons in Patient Appointments (`MyAppointmentsPage`) and Doctor Workspace (`DoctorWorkspacePage`).
 
+## 15. Production Hardening, Observability, and Deployment Architecture (Phase 11)
+
+- **Observability & Prometheus Metrics Architecture**:
+  - **Prometheus Scrape Endpoint (`GET /metrics`)**: Integrated via `prom-client` exposing default runtime metrics alongside customized hospital telemetry:
+    - `http_requests_total`: Labeled by HTTP method, route pattern, and status code.
+    - `http_request_duration_seconds`: High-resolution histogram tracking request latency percentiles across API routes.
+    - `active_websocket_connections`: Real-time gauge of connected Socket.IO clinical clients and lobby displays.
+    - `appointments_booked_total`: Monotonically increasing business counter tracking confirmed appointments.
+  - **Health & Readiness Probes (`GET /health`, `GET /ready`)**: Active inspection of Mongoose connection state (`readyState === 1`) and Redis client ping status, providing instantaneous liveness/readiness signals for Kubernetes/Docker container orchestrators.
+  - **Distributed Request Correlation**: Automated `correlationIdMiddleware` injecting RFC4122 UUID v4 `x-correlation-id` headers, bound to Pino structured log traces.
+
+- **Security Governance & OWASP API Top 10 Hardening**:
+  - **Tiered Express Rate Limiters**: Route-group protection isolating critical business vectors (`authRateLimiter` at 10/15m, `bookingRateLimiter` at 60/15m, `paymentRateLimiter` at 60/15m, `triageRateLimiter` at 30/15m, and `generalApiRateLimiter` at 600/15m).
+  - **Log Sanitization & PII Redaction**: Automated scrubbing of `authorization`, `cookie`, `password`, `token`, `panCard`, `aadhaar`, and `cvv` parameters from Pino log streams adhering to India's DPDP Act 2023.
+  - **Docker Non-Root Hardening**: Multi-stage Docker execution running unprivileged under `USER node` and `nginx`.
+
+- **Frontend Code Splitting & Performance Optimization**:
+  - Route-level dynamic imports (`React.lazy` / `Suspense`) across all 18 client routes, reducing entry bundle from 1.15MB to 391KB (66% payload reduction).
+  - Vite Rollup chunk optimization isolating `vendor` (React), `query` (TanStack), `icons` (Lucide), and `charts` (Recharts).
+  - Nginx SPA web server with Gzip compression, immutable 1-year asset caching, and security headers (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`).
+
+- **Automated Concurrency Benchmarks & Seeded Demo Persona**:
+  - `autocannon` load test suite (`pnpm test:load`) proving **1,920 req/sec** on doctor slot calculations (p99: 103ms) and **2,431 req/sec** on health probes under 50 concurrent client connections with 0 socket errors.
+  - One-click demo provisioning (`pnpm seed:demo`) generating 4 test credentials (`ADMIN`, `DOCTOR`, `RECEPTIONIST`, `PATIENT`) with pre-populated patient history, active appointments, queue tickets, and bed occupancy.

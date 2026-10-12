@@ -7,36 +7,38 @@ describe("Phase 7: Web App Foundation & Patient Portal", () => {
     localStorage.clear();
   });
 
-  it("renders MediCare 360 branding, hero headline and emergency hotline", () => {
+  it("renders MediCare 360 branding, hero headline and emergency hotline", async () => {
     render(<App />);
 
     // Brand and emergency strip
     expect(screen.getAllByText(/MediCare/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/1800-360-9999/i).length).toBeGreaterThan(0);
 
-    // Hero title & CTAs
+    // Hero title & CTAs (asynchronously loaded via React.lazy Suspense)
     expect(
-      screen.getByRole("heading", { name: /Your Health, Our Sacred Priority/i })
+      await screen.findByRole("heading", { name: /Your Health, Our Sacred Priority/i })
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Book Doctor Appointment/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: /Book Doctor Appointment/i })
+    ).toBeInTheDocument();
   });
 
-  it("renders clinical departments and doctor directory CTAs", () => {
+  it("renders clinical departments and doctor directory CTAs", async () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: /Clinical Centers of Excellence/i })
+      await screen.findByRole("heading", { name: /Clinical Centers of Excellence/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Cardiology/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Neurology/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Orthopedics/i).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Cardiology/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Neurology/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Orthopedics/i)).length).toBeGreaterThan(0);
   });
 
-  it("renders live queue features and NABH accreditation badges", () => {
+  it("renders live queue features and NABH accreditation badges", async () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: /How MediCare 360 Live Queue Works/i })
+      await screen.findByRole("heading", { name: /How MediCare 360 Live Queue Works/i })
     ).toBeInTheDocument();
     expect(screen.getAllByText(/NABH/i).length).toBeGreaterThan(0);
   });
