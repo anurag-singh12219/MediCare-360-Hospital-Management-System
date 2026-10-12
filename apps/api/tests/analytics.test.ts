@@ -100,7 +100,7 @@ describe("Phase 9: Analytics Dashboard & Aggregation Engine", () => {
     });
     const patient = await Patient.create({
       userId: patUser._id,
-      dateOfBirth: new Date("1988-06-15"),
+      dob: new Date("1988-06-15"),
       gender: "MALE",
       bloodGroup: "B+",
     });
@@ -113,7 +113,7 @@ describe("Phase 9: Analytics Dashboard & Aggregation Engine", () => {
       patientId: testPatientId,
       startAt: new Date(now.getTime() - 24 * 3600000),
       endAt: new Date(now.getTime() - 24 * 3600000 + 30 * 60000),
-      type: AppointmentType.IN_PERSON,
+      type: AppointmentType.CONSULT,
       status: AppointmentStatus.COMPLETED,
       fee: 1000,
       paymentStatus: "PAID",
@@ -125,7 +125,7 @@ describe("Phase 9: Analytics Dashboard & Aggregation Engine", () => {
       patientId: testPatientId,
       startAt: new Date(now.getTime() - 48 * 3600000),
       endAt: new Date(now.getTime() - 48 * 3600000 + 30 * 60000),
-      type: AppointmentType.IN_PERSON,
+      type: AppointmentType.CONSULT,
       status: AppointmentStatus.NO_SHOW,
       fee: 1000,
       paymentStatus: "PENDING",
@@ -138,7 +138,7 @@ describe("Phase 9: Analytics Dashboard & Aggregation Engine", () => {
       patientId: testPatientId,
       startAt: new Date(now.getTime() + 72 * 3600000), // 3 days ahead
       endAt: new Date(now.getTime() + 72 * 3600000 + 30 * 60000),
-      type: AppointmentType.IN_PERSON,
+      type: AppointmentType.CONSULT,
       status: AppointmentStatus.BOOKED,
       fee: 1000,
       paymentStatus: "PENDING",
