@@ -70,6 +70,21 @@ export const Navbar: React.FC = () => {
 
   const isActive = (path: string) => location.pathname === path;
 
+  const navLinkStyle = (active: boolean, isStaff = false): React.CSSProperties => ({
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.375rem",
+    padding: "0.45rem 0.7rem",
+    borderRadius: "var(--radius-md)",
+    fontWeight: isStaff ? 700 : 600,
+    fontSize: "0.875rem",
+    whiteSpace: "nowrap",
+    flexShrink: 0,
+    color: active ? "var(--primary-500)" : isStaff ? "var(--primary-600)" : "var(--text-secondary)",
+    background: active ? "rgba(16, 185, 129, 0.12)" : "transparent",
+    transition: "background 0.15s ease, color 0.15s ease",
+  });
+
   return (
     <header className="navbar-glass">
       {/* Top Emergency Hotline Strip */}
@@ -123,7 +138,14 @@ export const Navbar: React.FC = () => {
 
       {/* Main Navigation Bar */}
       <div className="container" style={{ padding: "0.75rem 1.25rem" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "1rem",
+          }}
+        >
           {/* Brand Logo */}
           <Link
             to="/"
@@ -132,6 +154,7 @@ export const Navbar: React.FC = () => {
               alignItems: "center",
               gap: "0.625rem",
               textDecoration: "none",
+              flexShrink: 0,
             }}
           >
             <div
@@ -145,11 +168,12 @@ export const Navbar: React.FC = () => {
                 justifyContent: "center",
                 color: "#ffffff",
                 boxShadow: "0 2px 8px rgba(5, 150, 105, 0.3)",
+                flexShrink: 0,
               }}
             >
               <Activity size={24} />
             </div>
-            <div>
+            <div style={{ whiteSpace: "nowrap" }}>
               <span
                 style={{
                   fontSize: "1.25rem",
@@ -164,11 +188,12 @@ export const Navbar: React.FC = () => {
               </span>
               <span
                 style={{
-                  fontSize: "0.6875rem",
+                  fontSize: "0.65rem",
                   fontWeight: 600,
                   color: "var(--text-muted)",
                   letterSpacing: "0.05em",
                   textTransform: "uppercase",
+                  display: "block",
                 }}
               >
                 Super Specialty Hospital
@@ -178,55 +203,25 @@ export const Navbar: React.FC = () => {
 
           {/* Desktop Nav Links */}
           <nav
-            style={{ display: "none", alignItems: "center", gap: "1.75rem" }}
+            style={{ display: "none", alignItems: "center", gap: "0.25rem", flex: 1, justifyContent: "center" }}
             className="desktop-nav"
           >
-            <Link
-              to="/doctors"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                fontWeight: 600,
-                fontSize: "0.9375rem",
-                color: isActive("/doctors") ? "var(--primary-600)" : "var(--text-secondary)",
-              }}
-            >
-              <Stethoscope size={18} />
+            <Link to="/doctors" style={navLinkStyle(isActive("/doctors"))}>
+              <Stethoscope size={16} style={{ flexShrink: 0 }} />
               <span>{t("nav.doctors")}</span>
             </Link>
-            <Link
-              to="/packages"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                fontWeight: 600,
-                fontSize: "0.9375rem",
-                color: isActive("/packages") ? "var(--primary-600)" : "var(--text-secondary)",
-              }}
-            >
-              <ShieldCheck size={18} />
+            <Link to="/packages" style={navLinkStyle(isActive("/packages"))}>
+              <ShieldCheck size={16} style={{ flexShrink: 0 }} />
               <span>{t("nav.packages")}</span>
             </Link>
-            <Link
-              to="/triage"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                fontWeight: 600,
-                fontSize: "0.9375rem",
-                color: isActive("/triage") ? "var(--primary-600)" : "var(--text-secondary)",
-              }}
-            >
-              <Sparkles size={18} color="#059669" />
+            <Link to="/triage" style={navLinkStyle(isActive("/triage"))}>
+              <Sparkles size={16} color="#059669" style={{ flexShrink: 0 }} />
               <span>AI Triage</span>
               <span
                 style={{
-                  fontSize: "0.65rem",
+                  fontSize: "0.625rem",
                   fontWeight: 800,
-                  padding: "0.15rem 0.4rem",
+                  padding: "0.1rem 0.35rem",
                   borderRadius: "999px",
                   background: "rgba(5, 150, 105, 0.15)",
                   color: "#059669",
@@ -240,103 +235,37 @@ export const Navbar: React.FC = () => {
               <>
                 <Link
                   to="/portal/appointments"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.35rem",
-                    fontWeight: 600,
-                    fontSize: "0.9375rem",
-                    color: isActive("/portal/appointments")
-                      ? "var(--primary-600)"
-                      : "var(--text-secondary)",
-                  }}
+                  style={navLinkStyle(isActive("/portal/appointments"))}
                 >
-                  <Calendar size={18} />
+                  <Calendar size={16} style={{ flexShrink: 0 }} />
                   <span>{t("nav.myAppointments")}</span>
                 </Link>
-                <Link
-                  to="/portal/queue"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.35rem",
-                    fontWeight: 600,
-                    fontSize: "0.9375rem",
-                    color: isActive("/portal/queue")
-                      ? "var(--primary-600)"
-                      : "var(--text-secondary)",
-                  }}
-                >
-                  <Clock size={18} />
+                <Link to="/portal/queue" style={navLinkStyle(isActive("/portal/queue"))}>
+                  <Clock size={16} style={{ flexShrink: 0 }} />
                   <span>{t("nav.liveQueue")}</span>
                 </Link>
-                <Link
-                  to="/portal/timeline"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.35rem",
-                    fontWeight: 600,
-                    fontSize: "0.9375rem",
-                    color: isActive("/portal/timeline")
-                      ? "var(--primary-600)"
-                      : "var(--text-secondary)",
-                  }}
-                >
-                  <FileText size={18} />
+                <Link to="/portal/timeline" style={navLinkStyle(isActive("/portal/timeline"))}>
+                  <FileText size={16} style={{ flexShrink: 0 }} />
                   <span>{t("nav.timeline")}</span>
                 </Link>
                 {(user?.role === "DOCTOR" || user?.role === "ADMIN") && (
-                  <Link
-                    to="/portal/doctor"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                      fontWeight: 700,
-                      fontSize: "0.9375rem",
-                      color: isActive("/portal/doctor")
-                        ? "var(--primary-600)"
-                        : "var(--primary-700)",
-                    }}
-                  >
-                    <Stethoscope size={18} />
+                  <Link to="/portal/doctor" style={navLinkStyle(isActive("/portal/doctor"), true)}>
+                    <Stethoscope size={16} style={{ flexShrink: 0 }} />
                     <span>Doctor OPD</span>
                   </Link>
                 )}
                 {(user?.role === "RECEPTIONIST" || user?.role === "ADMIN") && (
                   <Link
                     to="/portal/reception"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                      fontWeight: 700,
-                      fontSize: "0.9375rem",
-                      color: isActive("/portal/reception")
-                        ? "var(--primary-600)"
-                        : "var(--primary-700)",
-                    }}
+                    style={navLinkStyle(isActive("/portal/reception"), true)}
                   >
-                    <Users size={18} />
+                    <Users size={16} style={{ flexShrink: 0 }} />
                     <span>Reception</span>
                   </Link>
                 )}
                 {user?.role === "ADMIN" && (
-                  <Link
-                    to="/portal/admin"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                      fontWeight: 700,
-                      fontSize: "0.9375rem",
-                      color: isActive("/portal/admin")
-                        ? "var(--primary-600)"
-                        : "var(--primary-700)",
-                    }}
-                  >
-                    <ShieldAlert size={18} />
+                  <Link to="/portal/admin" style={navLinkStyle(isActive("/portal/admin"), true)}>
+                    <ShieldAlert size={16} style={{ flexShrink: 0 }} />
                     <span>Admin</span>
                   </Link>
                 )}
@@ -346,43 +275,45 @@ export const Navbar: React.FC = () => {
 
           {/* Desktop Right Auth Actions */}
           <div
-            style={{ display: "none", alignItems: "center", gap: "0.75rem" }}
+            style={{ display: "none", alignItems: "center", gap: "0.625rem", flexShrink: 0 }}
             className="desktop-actions"
           >
             {isAuthenticated ? (
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
                 <Link
                   to="/portal/profile"
                   style={{
-                    display: "flex",
+                    display: "inline-flex",
                     alignItems: "center",
-                    gap: "0.5rem",
-                    padding: "0.45rem 0.85rem",
+                    gap: "0.45rem",
+                    padding: "0.4rem 0.8rem",
                     borderRadius: "var(--radius-full)",
                     background: "var(--bg-surface-subtle)",
                     fontWeight: 600,
-                    fontSize: "0.875rem",
+                    fontSize: "0.85rem",
                     color: "var(--text-main)",
+                    whiteSpace: "nowrap",
                   }}
                 >
-                  <UserIcon size={16} style={{ color: "var(--primary-600)" }} />
+                  <UserIcon size={15} style={{ color: "var(--primary-600)", flexShrink: 0 }} />
                   <span>{user?.fullName?.split(" ")[0] || "Profile"}</span>
                 </Link>
                 <button
                   onClick={handleLogout}
                   className="btn btn-secondary btn-sm"
+                  style={{ whiteSpace: "nowrap" }}
                   title="Sign Out"
                 >
-                  <LogOut size={16} />
+                  <LogOut size={15} />
                   <span>{t("nav.logout")}</span>
                 </button>
               </div>
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
-                <Link to="/login" className="btn btn-secondary btn-sm">
+                <Link to="/login" className="btn btn-secondary btn-sm" style={{ whiteSpace: "nowrap" }}>
                   {t("nav.login")}
                 </Link>
-                <Link to="/register" className="btn btn-primary btn-sm">
+                <Link to="/register" className="btn btn-primary btn-sm" style={{ whiteSpace: "nowrap" }}>
                   {t("nav.register")}
                 </Link>
               </div>
@@ -536,7 +467,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       <style>{`
-        @media (min-width: 900px) {
+        @media (min-width: 1120px) {
           .desktop-nav { display: flex !important; }
           .desktop-actions { display: flex !important; }
           .mobile-toggle { display: none !important; }

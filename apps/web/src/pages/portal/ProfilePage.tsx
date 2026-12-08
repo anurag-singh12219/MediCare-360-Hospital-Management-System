@@ -39,8 +39,14 @@ export const ProfilePage: React.FC = () => {
     const fetchPrefs = async () => {
       try {
         const res = await apiClient.get("/notifications/preferences");
-        if (res.data?.success) {
-          setPreferences(res.data.data.preference);
+        const pref = res.data?.data?.preference ?? res.data?.data;
+        if (res.data?.success && pref && typeof pref === "object") {
+          setPreferences((prev) => ({
+            sms: typeof pref.sms === "boolean" ? pref.sms : prev.sms,
+            whatsapp: typeof pref.whatsapp === "boolean" ? pref.whatsapp : prev.whatsapp,
+            inApp: typeof pref.inApp === "boolean" ? pref.inApp : prev.inApp,
+            email: typeof pref.email === "boolean" ? pref.email : prev.email,
+          }));
         }
       } catch {
         // Fallback to default
@@ -232,7 +238,7 @@ export const ProfilePage: React.FC = () => {
                 desc: "Itemized tax invoices with downloadable PDF attachments.",
               },
             ].map((channel) => {
-              const isEnabled = preferences[channel.id as keyof typeof preferences];
+              const isEnabled = Boolean(preferences?.[channel.id as keyof typeof preferences]);
               return (
                 <div
                   key={channel.id}
