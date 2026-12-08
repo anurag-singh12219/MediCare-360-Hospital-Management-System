@@ -396,7 +396,7 @@ export async function seedDemoMode(): Promise<void> {
     );
 
     await Prescription.findOneAndUpdate(
-      { encounterId: encounter._id },
+      { verificationHash: "hash_demo_prescription_anand_verma_2026" },
       {
         encounterId: encounter._id,
         patientId: patientProfile._id,
