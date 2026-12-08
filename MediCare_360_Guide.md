@@ -1,4 +1,4 @@
-# MediCare 360 – Antigravity Build Guide
+# MediCare 360 – Build Guide
 
 _Hospital Management System (MERN + TypeScript). Prepared after reviewing your MediCare-Site-main source code._
 
