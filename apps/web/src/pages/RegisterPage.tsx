@@ -32,7 +32,13 @@ export const RegisterPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await apiClient.post("/auth/register", formData);
+      const payload = {
+        ...formData,
+        email: formData.email.trim(),
+        fullName: formData.fullName.trim(),
+        phone: formData.phone.trim() || undefined,
+      };
+      const response = await apiClient.post("/auth/register", payload);
       if (response.data?.success) {
         setSuccessNotice(
           "Registration successful! A verification link has been sent to your email."
@@ -46,8 +52,22 @@ export const RegisterPage: React.FC = () => {
         setErrorMsg(response.data?.error?.message || "Registration failed");
       }
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
-      setErrorMsg(axiosErr.response?.data?.error?.message || "Registration failed. Check details.");
+      const axiosErr = err as {
+        response?: {
+          data?: {
+            error?: {
+              message?: string;
+              details?: Array<{ field?: string; message?: string }>;
+            };
+          };
+        };
+      };
+      const detailMsg = axiosErr.response?.data?.error?.details?.[0]?.message;
+      setErrorMsg(
+        detailMsg ||
+          axiosErr.response?.data?.error?.message ||
+          "Registration failed. Check details."
+      );
     } finally {
       setIsLoading(false);
     }
