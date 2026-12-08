@@ -92,12 +92,12 @@ curl -I http://localhost:5173
    - Copy Redis connection string to `REDIS_URL`.
 3. **API Service (Web Service)**:
    - Root Directory: `.`
-   - Build Command: `corepack enable && pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build`
+   - Build Command: `pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build`
    - Start Command: `node apps/api/dist/server.js`
    - Add Environment Variables from Table 1.
 4. **Web Frontend (Static Site or Docker)**:
    - Root Directory: `.`
-   - Build Command: `corepack enable && pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/web build`
+   - Build Command: `pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/web build`
    - Publish Directory: `apps/web/dist`
    - Rewrite rule: `/* -> /index.html` (SPA routing).
 
@@ -105,7 +105,7 @@ curl -I http://localhost:5173
 
 1. **Backend API on Render** (using the included `render.yaml` Blueprint or manual Web Service):
    - Connect your GitHub repository in [Render](https://render.com).
-   - Set **Root Directory** to `.`, **Build Command** to `corepack enable && pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build`, and **Start Command** to `node apps/api/dist/server.js`.
+   - Set **Root Directory** to `.`, **Build Command** to `pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build`, and **Start Command** to `node apps/api/dist/server.js`.
    - Set **Health Check Path** to `/health`.
    - Configure `MONGODB_URI` (MongoDB Atlas), `REDIS_URL` (Upstash Redis), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `CORS_ORIGIN` (your Vercel URL, e.g. `https://medicare360.vercel.app`).
 2. **Web Frontend on Vercel** (using the included `vercel.json`):
