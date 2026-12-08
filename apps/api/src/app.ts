@@ -57,7 +57,15 @@ export function createApp(): Express {
   app.use(correlationIdMiddleware);
   app.use(metricsMiddleware);
 
-  // Root health endpoints & Swagger docs
+  // Root service info & health endpoints
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: "MediCare 360 API",
+      health: "/health",
+      docs: "/api/docs",
+    });
+  });
   app.use("/", healthRoutes);
   app.use("/api", swaggerRouter);
 
