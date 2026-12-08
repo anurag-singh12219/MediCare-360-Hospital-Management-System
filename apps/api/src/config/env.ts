@@ -63,7 +63,7 @@ export const env = validateEnv();
 export function parseCorsOrigins(originStr: string): string | string[] {
   const origins = originStr
     .split(",")
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ""))
     .filter(Boolean);
   return origins.length <= 1 ? (origins[0] ?? "http://localhost:5173") : origins;
 }
