@@ -149,11 +149,11 @@ export const Navbar: React.FC = () => {
   const navLinkStyle = (active: boolean, isStaff = false): React.CSSProperties => ({
     display: "inline-flex",
     alignItems: "center",
-    gap: "0.375rem",
-    padding: "0.45rem 0.7rem",
+    gap: "0.3rem",
+    padding: "0.4rem 0.55rem",
     borderRadius: "var(--radius-md)",
     fontWeight: isStaff ? 700 : 600,
-    fontSize: "0.875rem",
+    fontSize: "0.8125rem",
     whiteSpace: "nowrap",
     flexShrink: 0,
     color: active ? "var(--primary-500)" : isStaff ? "var(--primary-600)" : "var(--text-secondary)",
@@ -282,9 +282,7 @@ export const Navbar: React.FC = () => {
             style={{
               display: "none",
               alignItems: "center",
-              gap: "0.25rem",
-              flex: 1,
-              minWidth: 0,
+              gap: "0.15rem",
               justifyContent: "center",
             }}
             className="desktop-nav"
@@ -459,7 +457,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       <style>{`
-        @media (min-width: 1120px) {
+        @media (min-width: 1240px) {
           .desktop-nav { display: flex !important; }
           .desktop-actions { display: flex !important; }
           .mobile-toggle { display: none !important; }
