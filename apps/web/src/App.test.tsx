@@ -16,7 +16,11 @@ describe("Phase 7: Web App Foundation & Patient Portal", () => {
 
     // Hero title & CTAs (asynchronously loaded via React.lazy Suspense)
     expect(
-      await screen.findByRole("heading", { name: /Your Health, Our Sacred Priority/i }, { timeout: 5000 })
+      await screen.findByRole(
+        "heading",
+        { name: /Your Health, Our Sacred Priority/i },
+        { timeout: 5000 }
+      )
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("link", { name: /Book Doctor Appointment/i }, { timeout: 5000 })
@@ -27,18 +31,32 @@ describe("Phase 7: Web App Foundation & Patient Portal", () => {
     render(<App />);
 
     expect(
-      await screen.findByRole("heading", { name: /Clinical Centers of Excellence/i }, { timeout: 5000 })
+      await screen.findByRole(
+        "heading",
+        { name: /Clinical Centers of Excellence/i },
+        { timeout: 5000 }
+      )
     ).toBeInTheDocument();
-    expect((await screen.findAllByText(/Cardiology/i, {}, { timeout: 5000 })).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText(/Neurology/i, {}, { timeout: 5000 })).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText(/Orthopedics/i, {}, { timeout: 5000 })).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(/Cardiology/i, {}, { timeout: 5000 })).length
+    ).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(/Neurology/i, {}, { timeout: 5000 })).length
+    ).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(/Orthopedics/i, {}, { timeout: 5000 })).length
+    ).toBeGreaterThan(0);
   });
 
   it("renders live queue features and NABH accreditation badges", async () => {
     render(<App />);
 
     expect(
-      await screen.findByRole("heading", { name: /How MediCare 360 Live Queue Works/i }, { timeout: 5000 })
+      await screen.findByRole(
+        "heading",
+        { name: /How MediCare 360 Live Queue Works/i },
+        { timeout: 5000 }
+      )
     ).toBeInTheDocument();
     expect(screen.getAllByText(/NABH/i).length).toBeGreaterThan(0);
   });

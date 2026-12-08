@@ -203,7 +203,13 @@ export const Navbar: React.FC = () => {
 
           {/* Desktop Nav Links */}
           <nav
-            style={{ display: "none", alignItems: "center", gap: "0.25rem", flex: 1, justifyContent: "center" }}
+            style={{
+              display: "none",
+              alignItems: "center",
+              gap: "0.25rem",
+              flex: 1,
+              justifyContent: "center",
+            }}
             className="desktop-nav"
           >
             <Link to="/doctors" style={navLinkStyle(isActive("/doctors"))}>
@@ -310,10 +316,18 @@ export const Navbar: React.FC = () => {
               </div>
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
-                <Link to="/login" className="btn btn-secondary btn-sm" style={{ whiteSpace: "nowrap" }}>
+                <Link
+                  to="/login"
+                  className="btn btn-secondary btn-sm"
+                  style={{ whiteSpace: "nowrap" }}
+                >
                   {t("nav.login")}
                 </Link>
-                <Link to="/register" className="btn btn-primary btn-sm" style={{ whiteSpace: "nowrap" }}>
+                <Link
+                  to="/register"
+                  className="btn btn-primary btn-sm"
+                  style={{ whiteSpace: "nowrap" }}
+                >
                   {t("nav.register")}
                 </Link>
               </div>

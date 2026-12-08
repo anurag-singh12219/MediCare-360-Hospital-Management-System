@@ -143,7 +143,13 @@ export class ConsentService {
 
   static async validateAccessCode(
     accessCode: string,
-    actorInfo?: { actorId?: string; role?: string; ip?: string; userAgent?: string; doctorId?: string }
+    actorInfo?: {
+      actorId?: string;
+      role?: string;
+      ip?: string;
+      userAgent?: string;
+      doctorId?: string;
+    }
   ): Promise<IConsent> {
     const consent = await Consent.findOne({
       accessCode: accessCode.trim().toUpperCase(),

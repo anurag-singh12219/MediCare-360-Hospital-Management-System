@@ -77,11 +77,17 @@ export class AppointmentService {
           (s) => new Date(s.startAt).getTime() === startAt.getTime() && s.available
         );
         if (!matching) {
-          throw AppError.badRequest("Selected slot is not available or does not match doctor schedule");
+          throw AppError.badRequest(
+            "Selected slot is not available or does not match doctor schedule"
+          );
         }
       }
     } catch (err: unknown) {
-      if (err instanceof AppError && err.statusCode === 400 && err.message.includes("Selected slot")) {
+      if (
+        err instanceof AppError &&
+        err.statusCode === 400 &&
+        err.message.includes("Selected slot")
+      ) {
         throw err;
       }
     }
@@ -412,10 +418,7 @@ export class AppointmentService {
   /**
    * Confirms a held appointment as pay-at-counter booking
    */
-  static async confirmPayAtCounter(
-    appointmentId: string,
-    userId: string
-  ): Promise<IAppointment> {
+  static async confirmPayAtCounter(appointmentId: string, userId: string): Promise<IAppointment> {
     const appointment = await Appointment.findById(appointmentId);
     if (!appointment) {
       throw AppError.notFound("Appointment reservation not found");

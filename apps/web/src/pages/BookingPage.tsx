@@ -158,7 +158,8 @@ export const BookingPage: React.FC = () => {
           type RazorpayWindow = Window & {
             Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
           };
-          const RazorpayCtor = typeof window !== "undefined" ? (window as RazorpayWindow).Razorpay : undefined;
+          const RazorpayCtor =
+            typeof window !== "undefined" ? (window as RazorpayWindow).Razorpay : undefined;
           if (RazorpayCtor) {
             const rzp = new RazorpayCtor({
               key: keyId,
@@ -178,7 +179,9 @@ export const BookingPage: React.FC = () => {
                     response.razorpay_signature
                   );
                 } catch (verifyErr: unknown) {
-                  const axiosErr = verifyErr as { response?: { data?: { error?: { message?: string } } } };
+                  const axiosErr = verifyErr as {
+                    response?: { data?: { error?: { message?: string } } };
+                  };
                   alert(axiosErr.response?.data?.error?.message || "Payment verification failed.");
                 }
               },

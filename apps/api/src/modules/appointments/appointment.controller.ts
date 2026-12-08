@@ -37,11 +37,7 @@ export class AppointmentController {
     }
   }
 
-  static async confirmPayAtCounter(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
+  static async confirmPayAtCounter(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) throw AppError.unauthorized();
       const appointment = await AppointmentService.confirmPayAtCounter(

@@ -87,9 +87,7 @@ export const DoctorWorkspacePage: React.FC = () => {
   const { user } = useAuth();
   const { socket } = useSocket();
 
-  const [activeTab, setActiveTab] = useState<"QUEUE" | "CONSULTATION" | "SCHEDULE">(
-    "QUEUE"
-  );
+  const [activeTab, setActiveTab] = useState<"QUEUE" | "CONSULTATION" | "SCHEDULE">("QUEUE");
   const [doctor, setDoctor] = useState<DoctorProfile | null>(null);
   const [tickets, setTickets] = useState<QueueTicketItem[]>([]);
   const [isLoadingQueue, setIsLoadingQueue] = useState(true);
@@ -169,13 +167,11 @@ export const DoctorWorkspacePage: React.FC = () => {
       const res = await apiClient.get(`/doctors/${docId}/availability`);
       if (res.data?.success && Array.isArray(res.data.data?.rules)) {
         setWeeklyRules(
-          res.data.data.rules.map(
-            (r: { weekday: number; startTime: string; endTime: string }) => ({
-              weekday: r.weekday,
-              startTime: r.startTime,
-              endTime: r.endTime,
-            })
-          )
+          res.data.data.rules.map((r: { weekday: number; startTime: string; endTime: string }) => ({
+            weekday: r.weekday,
+            startTime: r.startTime,
+            endTime: r.endTime,
+          }))
         );
       }
     } catch (err) {
@@ -692,7 +688,9 @@ export const DoctorWorkspacePage: React.FC = () => {
                   <span style={{ fontSize: "2rem", fontWeight: 800, color: "var(--primary-700)" }}>
                     ₹{estimatedRevenue.toLocaleString("en-IN")}
                   </span>
-                  <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>estimated</span>
+                  <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                    estimated
+                  </span>
                 </div>
               </div>
             </div>
@@ -982,7 +980,8 @@ export const DoctorWorkspacePage: React.FC = () => {
                   <h2 style={{ fontSize: "1.375rem", fontWeight: 800, margin: "0.2rem 0" }}>
                     {activeTicket ? (
                       <>
-                        {activeTicket.patientId?.userId?.fullName || "Patient"} (Token #{activeTicket.tokenNumber})
+                        {activeTicket.patientId?.userId?.fullName || "Patient"} (Token #
+                        {activeTicket.tokenNumber})
                       </>
                     ) : (
                       "No Active Patient Selected"
@@ -1040,7 +1039,11 @@ export const DoctorWorkspacePage: React.FC = () => {
                   ) : (
                     <button
                       onClick={handleFinalizePrescription}
-                      disabled={!activeTicket || isSubmittingRx || (safetyWarnings.length > 0 && !overrideConfirmed)}
+                      disabled={
+                        !activeTicket ||
+                        isSubmittingRx ||
+                        (safetyWarnings.length > 0 && !overrideConfirmed)
+                      }
                       className="btn btn-primary"
                       style={{ padding: "0.65rem 1.5rem", fontWeight: 700 }}
                     >
@@ -1056,40 +1059,41 @@ export const DoctorWorkspacePage: React.FC = () => {
               </div>
 
               {/* Allergy Warning Box */}
-              {activeTicket?.patientId?.allergies && activeTicket.patientId.allergies.length > 0 && (
-                <div
-                  style={{
-                    marginTop: "1.25rem",
-                    padding: "0.875rem 1rem",
-                    borderRadius: "10px",
-                    background: "rgba(239, 68, 68, 0.1)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                  }}
-                >
-                  <AlertTriangle
-                    size={22}
-                    style={{ color: "var(--status-danger-text)", flexShrink: 0 }}
-                  />
-                  <div>
-                    <strong style={{ color: "var(--status-danger-text)", fontSize: "0.875rem" }}>
-                      CRITICAL ALLERGY ALERT:
-                    </strong>
-                    <span
-                      style={{
-                        fontSize: "0.875rem",
-                        color: "var(--text-main)",
-                        marginLeft: "0.5rem",
-                      }}
-                    >
-                      Patient has documented allergies:{" "}
-                      <strong>{activeTicket.patientId.allergies.join(", ")}</strong>.
-                    </span>
+              {activeTicket?.patientId?.allergies &&
+                activeTicket.patientId.allergies.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: "1.25rem",
+                      padding: "0.875rem 1rem",
+                      borderRadius: "10px",
+                      background: "rgba(239, 68, 68, 0.1)",
+                      border: "1px solid rgba(239, 68, 68, 0.3)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.75rem",
+                    }}
+                  >
+                    <AlertTriangle
+                      size={22}
+                      style={{ color: "var(--status-danger-text)", flexShrink: 0 }}
+                    />
+                    <div>
+                      <strong style={{ color: "var(--status-danger-text)", fontSize: "0.875rem" }}>
+                        CRITICAL ALLERGY ALERT:
+                      </strong>
+                      <span
+                        style={{
+                          fontSize: "0.875rem",
+                          color: "var(--text-main)",
+                          marginLeft: "0.5rem",
+                        }}
+                      >
+                        Patient has documented allergies:{" "}
+                        <strong>{activeTicket.patientId.allergies.join(", ")}</strong>.
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
             </div>
 
             {/* Vitals & Clinical Examination */}
@@ -1754,8 +1758,6 @@ export const DoctorWorkspacePage: React.FC = () => {
             </div>
           </div>
         )}
-
-
       </div>
     </div>
   );

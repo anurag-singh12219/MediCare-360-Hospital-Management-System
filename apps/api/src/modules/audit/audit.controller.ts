@@ -18,7 +18,10 @@ export class AuditController {
         filter.resourceType = req.query.resourceType;
       }
       if (req.query.actorEmail) {
-        filter.actorEmail = { $regex: escapeRegex((req.query.actorEmail as string).trim()), $options: "i" };
+        filter.actorEmail = {
+          $regex: escapeRegex((req.query.actorEmail as string).trim()),
+          $options: "i",
+        };
       }
       if (req.query.fromDate || req.query.toDate) {
         const atFilter: Record<string, Date> = {};

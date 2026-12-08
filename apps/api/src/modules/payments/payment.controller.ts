@@ -69,10 +69,7 @@ export class PaymentController {
         if (!doctor) throw AppError.notFound("Doctor profile not found");
         const appointments = await Appointment.find({ doctorId: doctor._id }, "_id");
         filter.appointmentId = { $in: appointments.map((a) => a._id) };
-      } else if (
-        req.user.role !== UserRole.ADMIN &&
-        req.user.role !== UserRole.RECEPTIONIST
-      ) {
+      } else if (req.user.role !== UserRole.ADMIN && req.user.role !== UserRole.RECEPTIONIST) {
         throw AppError.forbidden("Access denied to payment history");
       }
 

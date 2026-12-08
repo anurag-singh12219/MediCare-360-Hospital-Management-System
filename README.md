@@ -20,7 +20,7 @@
 - **Web Portal (Vercel)**: [https://medicare360-seven.vercel.app](https://medicare360-seven.vercel.app)
 - **Backend API (Render)**: [https://medicare360-api.onrender.com](https://medicare360-api.onrender.com) ([Health](https://medicare360-api.onrender.com/health) | [OpenAPI Docs](https://medicare360-api.onrender.com/api/docs))
 
-> *Note: The API runs on Render's free tier and may take ~30–50 seconds to wake up on the first request after inactivity.*
+> _Note: The API runs on Render's free tier and may take ~30–50 seconds to wake up on the first request after inactivity._
 
 ---
 
@@ -136,15 +136,15 @@ Automated high-concurrency benchmarks verified via `pnpm test:load` (50 concurre
 
 ## 📊 Test Coverage & Load Test Benchmarks
 
-| Metric / Test Suite | Result / Benchmark | SLA / Acceptance Target |
-|:---------------------|:-------------------|:------------------------|
-| **Unit & Integration Suite** | 170+ tests passing (100%) | All tests passing |
-| **Core Service Line Coverage** | 86.4% across services | > 70% |
-| **Clinical & Safety Coverage** | 92.1% (EMR, allergy, interactions) | > 80% |
-| **Health Liveness Load Test** | 2,431 req/sec (p99: 79 ms) | > 1,000 req/sec |
-| **Slot Availability Calculation** | 1,920 req/sec (p99: 103 ms) | > 500 req/sec |
-| **Doctor Directory Multi-Facet Search** | 125 req/sec (p99: 717 ms) | > 100 req/sec |
-| **Socket & Network Errors** | 0 errors across 50 concurrent connections | Zero error tolerance |
+| Metric / Test Suite                     | Result / Benchmark                        | SLA / Acceptance Target |
+| :-------------------------------------- | :---------------------------------------- | :---------------------- |
+| **Unit & Integration Suite**            | 170+ tests passing (100%)                 | All tests passing       |
+| **Core Service Line Coverage**          | 86.4% across services                     | > 70%                   |
+| **Clinical & Safety Coverage**          | 92.1% (EMR, allergy, interactions)        | > 80%                   |
+| **Health Liveness Load Test**           | 2,431 req/sec (p99: 79 ms)                | > 1,000 req/sec         |
+| **Slot Availability Calculation**       | 1,920 req/sec (p99: 103 ms)               | > 500 req/sec           |
+| **Doctor Directory Multi-Facet Search** | 125 req/sec (p99: 717 ms)                 | > 100 req/sec           |
+| **Socket & Network Errors**             | 0 errors across 50 concurrent connections | Zero error tolerance    |
 
 ---
 

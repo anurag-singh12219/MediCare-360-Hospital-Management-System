@@ -30,19 +30,20 @@ router.get(
   requireAuth,
   requireRole(UserRole.DOCTOR, UserRole.RECEPTIONIST, UserRole.ADMIN),
   async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { date } = req.query;
-    if (!date || typeof date !== "string") {
-      throw AppError.badRequest("Query parameter 'date' in YYYY-MM-DD format is required");
+    try {
+      const { date } = req.query;
+      if (!date || typeof date !== "string") {
+        throw AppError.badRequest("Query parameter 'date' in YYYY-MM-DD format is required");
+      }
+      const waitlist = await WaitlistService.getDoctorWaitlist(req.params.doctorId as string, date);
+      res.status(200).json({
+        success: true,
+        data: { waitlist },
+      });
+    } catch (error) {
+      next(error);
     }
-    const waitlist = await WaitlistService.getDoctorWaitlist(req.params.doctorId as string, date);
-    res.status(200).json({
-      success: true,
-      data: { waitlist },
-    });
-  } catch (error) {
-    next(error);
   }
-});
+);
 
 export default router;

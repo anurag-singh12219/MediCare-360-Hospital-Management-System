@@ -131,7 +131,8 @@ export class RecordService {
       throw AppError.forbidden("Access denied to patient medical records");
     }
 
-    const isRestrictedConsent = activeConsentRecordIds !== null && activeConsentRecordIds.length > 0;
+    const isRestrictedConsent =
+      activeConsentRecordIds !== null && activeConsentRecordIds.length > 0;
     const recordFilter: Record<string, unknown> = { patientId: patient._id };
     if (isRestrictedConsent && activeConsentRecordIds) {
       recordFilter._id = { $in: activeConsentRecordIds };

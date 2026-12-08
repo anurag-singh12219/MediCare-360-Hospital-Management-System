@@ -221,10 +221,9 @@ export const LiveBedBoard: React.FC<LiveBedBoardProps> = ({ userRole = "ADMIN" }
 
   const downloadDischargeSummary = async (admissionId: string) => {
     try {
-      const response = await apiClient.get(
-        `/beds/admissions/${admissionId}/discharge-summary`,
-        { responseType: "blob" }
-      );
+      const response = await apiClient.get(`/beds/admissions/${admissionId}/discharge-summary`, {
+        responseType: "blob",
+      });
       const blob = new Blob([response.data], { type: "application/pdf" });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");

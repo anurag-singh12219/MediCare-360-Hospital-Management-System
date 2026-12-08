@@ -139,7 +139,10 @@ export class InvoicePdfService {
           .text(`${index + 1}`, 45, currentY + 5)
           .text(item.description, 75, currentY + 5, { width: 235 })
           .text(`${item.quantity}`, 320, currentY + 5, { width: 40, align: "center" })
-          .text(`Rs. ${item.unitPrice.toFixed(2)}`, 380, currentY + 5, { width: 80, align: "right" })
+          .text(`Rs. ${item.unitPrice.toFixed(2)}`, 380, currentY + 5, {
+            width: 80,
+            align: "right",
+          })
           .text(`Rs. ${item.amount.toFixed(2)}`, 470, currentY + 5, { width: 80, align: "right" });
 
         currentY += 22;
@@ -160,14 +163,20 @@ export class InvoicePdfService {
         currentY += 15;
         doc
           .text("Discount:", summaryX, currentY)
-          .text(`- Rs. ${invoice.discount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
+          .text(`- Rs. ${invoice.discount.toFixed(2)}`, 470, currentY, {
+            width: 80,
+            align: "right",
+          });
       }
 
       if (invoice.taxAmount > 0) {
         currentY += 15;
         doc
           .text(`GST / Taxes (${invoice.taxRate}%):`, summaryX, currentY)
-          .text(`Rs. ${invoice.taxAmount.toFixed(2)}`, 470, currentY, { width: 80, align: "right" });
+          .text(`Rs. ${invoice.taxAmount.toFixed(2)}`, 470, currentY, {
+            width: 80,
+            align: "right",
+          });
       }
 
       currentY += 18;

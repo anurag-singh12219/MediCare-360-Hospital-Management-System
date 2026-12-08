@@ -2,7 +2,17 @@ import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { apiClient } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.js";
-import { Activity, Lock, Mail, AlertCircle, ArrowRight, UserCheck, Stethoscope, ClipboardList, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  Lock,
+  Mail,
+  AlertCircle,
+  ArrowRight,
+  UserCheck,
+  Stethoscope,
+  ClipboardList,
+  ShieldCheck,
+} from "lucide-react";
 
 const DEMO_ACCOUNTS = [
   {
