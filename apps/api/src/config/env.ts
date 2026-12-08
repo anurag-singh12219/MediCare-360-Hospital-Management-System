@@ -56,3 +56,14 @@ export function validateEnv(
 }
 
 export const env = validateEnv();
+
+/**
+ * Parses a comma-separated CORS_ORIGIN string into a single origin or array of origins.
+ */
+export function parseCorsOrigins(originStr: string): string | string[] {
+  const origins = originStr
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return origins.length <= 1 ? (origins[0] ?? "http://localhost:5173") : origins;
+}

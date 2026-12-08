@@ -10,7 +10,7 @@ const REFRESH_COOKIE_NAME = "refreshToken";
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
-  sameSite: "strict" as const,
+  sameSite: env.NODE_ENV === "production" ? ("none" as const) : ("strict" as const),
   path: "/api/v1/auth",
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };

@@ -110,8 +110,9 @@ export class PaymentService {
         eventId: eventData.id,
         eventType: eventData.event,
       });
-    } catch (err: any) {
-      if (err.code === 11000 || err.message?.includes("E11000")) {
+    } catch (err: unknown) {
+      const mongoErr = err as { code?: number; message?: string };
+      if (mongoErr.code === 11000 || mongoErr.message?.includes("E11000")) {
         return { received: true, alreadyProcessed: true };
       }
       throw err;

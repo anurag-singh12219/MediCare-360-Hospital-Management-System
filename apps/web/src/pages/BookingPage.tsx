@@ -155,8 +155,12 @@ export const BookingPage: React.FC = () => {
             }
           };
 
-          if (typeof window !== "undefined" && (window as any).Razorpay) {
-            const rzp = new (window as any).Razorpay({
+          type RazorpayWindow = Window & {
+            Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+          };
+          const RazorpayCtor = typeof window !== "undefined" ? (window as RazorpayWindow).Razorpay : undefined;
+          if (RazorpayCtor) {
+            const rzp = new RazorpayCtor({
               key: keyId,
               amount,
               currency,

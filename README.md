@@ -120,9 +120,8 @@ Automated high-concurrency benchmarks verified via `pnpm test:load` (50 concurre
 - [Deployment Guide](docs/DEPLOYMENT.md) - Docker production containers and cloud hosting instructions
 - [REST API Reference](docs/API.md) - Complete endpoints, parameters, and role permissions
 - [Postman API Collection](docs/medicare360.postman_collection.json) - Ready-to-import v2.1.0 Postman collection
-- [Architecture Decision Records (ADRs)](docs/adr/) - Detailed technical choices from ADR 0001 through ADR 0012
+- [Architecture Decision Records (ADRs)](docs/adr/) - Technical architecture decisions from ADR 0001 through ADR 0012
 - [Changelog](CHANGELOG.md) - Version 1.0.0 milestone release notes
-- [Learning Log](docs/LEARNING_LOG.md) - Engineering evolution across all 11 implementation phases
 
 ---
 

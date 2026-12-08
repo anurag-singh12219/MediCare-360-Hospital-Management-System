@@ -2,7 +2,7 @@ import express, { Express, Router } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import { env } from "./config/env.js";
+import { env, parseCorsOrigins } from "./config/env.js";
 import { correlationIdMiddleware } from "./common/middleware/correlationId.js";
 import { errorHandler } from "./common/middleware/errorHandler.js";
 import healthRoutes from "./modules/health/health.routes.js";
@@ -33,11 +33,14 @@ import { AppError } from "./common/errors/AppError.js";
 export function createApp(): Express {
   const app = express();
 
+  // Trust reverse proxy headers (Render, Railway, Nginx) for rate limiting and secure cookies
+  app.set("trust proxy", 1);
+
   // Security & utility middleware
   app.use(helmet());
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin: parseCorsOrigins(env.CORS_ORIGIN),
       credentials: true,
     })
   );
@@ -45,8 +48,8 @@ export function createApp(): Express {
   app.use(
     express.json({
       limit: "10mb",
-      verify: (req: any, _res, buf) => {
-        req.rawBody = buf;
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
       },
     })
   );

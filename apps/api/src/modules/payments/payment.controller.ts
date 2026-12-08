@@ -40,8 +40,9 @@ export class PaymentController {
         throw AppError.badRequest("Missing x-razorpay-signature header");
       }
 
-      const payloadRaw = (req as any).rawBody
-        ? (req as any).rawBody.toString("utf8")
+      const reqWithRawBody = req as Request & { rawBody?: Buffer };
+      const payloadRaw = reqWithRawBody.rawBody
+        ? reqWithRawBody.rawBody.toString("utf8")
         : JSON.stringify(req.body);
       const result = await PaymentService.handleWebhook(payloadRaw, signature, req.body);
 

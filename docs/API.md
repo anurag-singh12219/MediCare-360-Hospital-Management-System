@@ -85,7 +85,7 @@ Prometheus Metrics: `http://localhost:4000/metrics`
 
 ---
 
-## 8. AI Emergency Triage (Phase 9)
+## 8. AI Emergency Triage
 
 | Method | Endpoint          | Access | Description                                                              |
 | ------ | ----------------- | ------ | ------------------------------------------------------------------------ |

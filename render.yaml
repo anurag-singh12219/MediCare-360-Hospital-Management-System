@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: medicare360-api
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build
+    startCommand: node apps/api/dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: CORS_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: MOCK_PAYMENTS
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false

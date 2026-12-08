@@ -3,7 +3,7 @@ import { Server as SocketIOServer, Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import { getRedisClient } from "../config/redis.js";
 import { verifyAccessToken, AccessTokenPayload } from "../modules/auth/token.util.js";
-import { env } from "../config/env.js";
+import { env, parseCorsOrigins } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { eventBus } from "../common/events/eventBus.js";
 import { Appointment } from "../modules/appointments/appointment.model.js";
@@ -26,7 +26,7 @@ export function getSocketIO(): SocketIOServer | null {
 export function initSocketServer(httpServer: HttpServer): SocketIOServer {
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: env.CORS_ORIGIN,
+      origin: parseCorsOrigins(env.CORS_ORIGIN),
       credentials: true,
     },
     transports: ["websocket", "polling"],

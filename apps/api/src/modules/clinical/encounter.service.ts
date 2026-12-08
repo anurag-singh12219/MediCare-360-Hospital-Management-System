@@ -150,8 +150,9 @@ export class EncounterService {
       if (!doctor) {
         throw AppError.notFound("Doctor profile not found");
       }
-      const ownerDoctorId = (encounter.doctorId as any)?._id
-        ? (encounter.doctorId as any)._id.toString()
+      const doctorRef = encounter.doctorId as unknown as { _id?: { toString(): string } };
+      const ownerDoctorId = doctorRef?._id
+        ? doctorRef._id.toString()
         : encounter.doctorId.toString();
       if (ownerDoctorId !== doctor._id.toString()) {
         const accessResult = await ConsentService.checkDoctorAccess(

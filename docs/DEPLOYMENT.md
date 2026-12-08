@@ -103,11 +103,17 @@ curl -I http://localhost:5173
 
 ### Option B: Vercel (Frontend) + Render (Backend)
 
-1. Deploy `apps/api` to Render using the steps above.
-2. Link the repository to [Vercel](https://vercel.com).
-3. Set **Root Directory** to `apps/web`.
-4. Set Build Command to: `pnpm --filter @medicare360/shared build && pnpm build`
-5. Configure `VITE_API_URL` to point to the live Render API URL.
+1. **Backend API on Render** (using the included `render.yaml` Blueprint or manual Web Service):
+   - Connect your GitHub repository in [Render](https://render.com).
+   - Set **Root Directory** to `.`, **Build Command** to `corepack enable && pnpm install && pnpm --filter @medicare360/shared build && pnpm --filter @medicare360/api build`, and **Start Command** to `node apps/api/dist/server.js`.
+   - Set **Health Check Path** to `/health`.
+   - Configure `MONGODB_URI` (MongoDB Atlas), `REDIS_URL` (Upstash Redis), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `CORS_ORIGIN` (your Vercel URL, e.g. `https://medicare360.vercel.app`).
+2. **Web Frontend on Vercel** (using the included `vercel.json`):
+   - Import the repository in [Vercel](https://vercel.com) (Root Directory `.` or `apps/web` — both have `vercel.json` configured with SPA rewrites).
+   - Add Environment Variables:
+     - `VITE_API_URL`: `https://<your-render-service>.onrender.com/api/v1`
+     - `VITE_SOCKET_URL`: `https://<your-render-service>.onrender.com`
+   - Deploy and update `CORS_ORIGIN` on Render with your live Vercel domain.
 
 ---
 

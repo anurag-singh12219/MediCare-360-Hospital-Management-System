@@ -129,7 +129,7 @@ Every API domain module follows a strict 4-layer architecture:
 - **Internationalization (i18n)**:
   - English and Hindi translations for all primary patient flows.
 
-## 12. Staff and Clinical Portals Architecture (Phase 8)
+## 12. Staff and Clinical Portals Architecture
 
 - **Doctor Consultation Workspace (`/portal/doctor`)**:
   - Live OPD queue console with atomic ticket state transitions (`Call Next`, `Start Consultation`, `Finish`, `Skip`, `Recall`).
@@ -172,7 +172,7 @@ Every API domain module follows a strict 4-layer architecture:
 - **Strict Role-Based Access Control (RBAC)**:
   - Route and API enforcement ensuring receptionists cannot view audit logs or start encounters, patients cannot trigger staff check-in, and doctors cannot alter administrative user privileges.
 
-## 13. Analytics Aggregation and AI Triage Architecture (Phase 9)
+## 13. Analytics Aggregation and AI Triage Architecture
 
 - **MongoDB Aggregation Pipelines & Executive Dashboards**:
   - Implemented in `apps/api/src/modules/analytics/analytics.service.ts` with date range filters (`today`, `7d`, `30d`, `90d`, `custom`) and multi-criteria facet pipelines.
@@ -196,7 +196,7 @@ Every API domain module follows a strict 4-layer architecture:
   - **DPDP Act 2023 Compliance**: Zero persistence of raw patient symptom text in any database or audit log.
   - **Patient AI Triage Interface (`/triage`)**: Multi-lingual conversational intake wizard with symptom presets, high-contrast emergency takeover alerts, and direct specialist booking routing to `/doctors?department=[slug]`.
 
-## 14. IPD Bed Management and WebRTC Teleconsultation Architecture (Phase 10)
+## 14. IPD Bed Management and WebRTC Teleconsultation Architecture
 
 - **Atomic IPD-Lite Bed Management**:
   - **Models**: `Bed` (`apps/api/src/modules/beds/bed.model.ts`) with ward pricing, compound index `{ ward: 1, status: 1 }`, and active patient association; `Admission` (`apps/api/src/modules/beds/admission.model.ts`) with ward transfer history, total stay duration, and billing invoice references.
@@ -222,7 +222,7 @@ Every API domain module follows a strict 4-layer architecture:
     - Side-by-side doctor clinical workspace panel for recording vital signs, observation notes, and consultation findings simultaneously during live video.
     - Integrated "Join Video Room" buttons in Patient Appointments (`MyAppointmentsPage`) and Doctor Workspace (`DoctorWorkspacePage`).
 
-## 15. Production Hardening, Observability, and Deployment Architecture (Phase 11)
+## 15. Production Hardening, Observability, and Deployment Architecture
 
 - **Observability & Prometheus Metrics Architecture**:
   - **Prometheus Scrape Endpoint (`GET /metrics`)**: Integrated via `prom-client` exposing default runtime metrics alongside customized hospital telemetry:
