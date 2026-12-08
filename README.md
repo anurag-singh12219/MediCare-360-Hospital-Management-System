@@ -15,6 +15,15 @@
 
 ---
 
+## 🌐 Live Deployment
+
+- **Web Portal (Vercel)**: [https://medicare360-seven.vercel.app](https://medicare360-seven.vercel.app)
+- **Backend API (Render)**: [https://medicare360-api.onrender.com](https://medicare360-api.onrender.com) ([Health](https://medicare360-api.onrender.com/health) | [OpenAPI Docs](https://medicare360-api.onrender.com/api/docs))
+
+> *Note: The API runs on Render's free tier and may take ~30–50 seconds to wake up on the first request after inactivity.*
+
+---
+
 ## ⚡ Quickstart in 3 Commands
 
 Get the complete full-stack hospital environment up and running with pre-seeded demo personas:
