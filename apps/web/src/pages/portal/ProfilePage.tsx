@@ -84,12 +84,12 @@ export const ProfilePage: React.FC = () => {
             marginBottom: "0.25rem",
           }}
         >
-          Patient Profile & Settings
+          {user?.role === "PATIENT" ? "Patient Profile & Settings" : "Account Profile & Settings"}
         </h1>
         <p
           style={{ color: "var(--text-secondary)", fontSize: "0.9375rem", marginBottom: "2.5rem" }}
         >
-          Manage your personal demographics, health markers, and communication preferences.
+          Manage your personal details and communication preferences.
         </p>
 
         {/* User Card */}
@@ -124,7 +124,9 @@ export const ProfilePage: React.FC = () => {
               </h2>
               <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>{user?.email}</div>
               <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.35rem" }}>
-                <span className="badge badge-success">Active Patient</span>
+                <span className="badge badge-success">
+                  {user?.role === "PATIENT" ? "Active Patient" : "Active Staff"}
+                </span>
                 <span className="badge badge-info">{user?.role}</span>
               </div>
             </div>
@@ -144,38 +146,44 @@ export const ProfilePage: React.FC = () => {
               <span style={{ color: "var(--text-muted)", display: "block" }}>Phone Number:</span>
               <span style={{ fontWeight: 600 }}>{user?.phone || "Not recorded"}</span>
             </div>
-            <div>
-              <span style={{ color: "var(--text-muted)", display: "block" }}>Blood Group:</span>
-              <span style={{ fontWeight: 600 }}>{patientData?.bloodGroup || "Not recorded"}</span>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)", display: "block" }}>
-                Documented Allergies:
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color:
-                    patientData?.allergies && patientData.allergies.length > 0
-                      ? "var(--status-danger-text)"
-                      : "inherit",
-                }}
-              >
-                {patientData?.allergies && patientData.allergies.length > 0
-                  ? patientData.allergies.join(", ")
-                  : "Not recorded"}
-              </span>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)", display: "block" }}>
-                Chronic Conditions:
-              </span>
-              <span style={{ fontWeight: 600 }}>
-                {patientData?.chronicConditions && patientData.chronicConditions.length > 0
-                  ? patientData.chronicConditions.join(", ")
-                  : "Not recorded"}
-              </span>
-            </div>
+            {user?.role === "PATIENT" && (
+              <>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block" }}>Blood Group:</span>
+                  <span style={{ fontWeight: 600 }}>
+                    {patientData?.bloodGroup || "Not recorded"}
+                  </span>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block" }}>
+                    Documented Allergies:
+                  </span>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color:
+                        patientData?.allergies && patientData.allergies.length > 0
+                          ? "var(--status-danger-text)"
+                          : "inherit",
+                    }}
+                  >
+                    {patientData?.allergies && patientData.allergies.length > 0
+                      ? patientData.allergies.join(", ")
+                      : "Not recorded"}
+                  </span>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block" }}>
+                    Chronic Conditions:
+                  </span>
+                  <span style={{ fontWeight: 600 }}>
+                    {patientData?.chronicConditions && patientData.chronicConditions.length > 0
+                      ? patientData.chronicConditions.join(", ")
+                      : "Not recorded"}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

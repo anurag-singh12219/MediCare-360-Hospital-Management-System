@@ -70,6 +70,82 @@ export const Navbar: React.FC = () => {
 
   const isActive = (path: string) => location.pathname === path;
 
+  const getShortDisplayName = (fullName?: string): string => {
+    if (!fullName) return "Profile";
+    const parts = fullName.trim().split(/\s+/);
+    if (parts[0]?.toLowerCase() === "dr." && parts[1]) {
+      return `${parts[0]} ${parts[1]}`;
+    }
+    return parts[0] || "Profile";
+  };
+
+  type NavItem = {
+    to: string;
+    label: string;
+    icon: React.ReactNode;
+    isStaff?: boolean;
+    badge?: string;
+  };
+
+  const getNavItems = (): NavItem[] => {
+    if (!isAuthenticated || user?.role === "PATIENT") {
+      const patientItems: NavItem[] = [
+        { to: "/doctors", label: t("nav.doctors"), icon: <Stethoscope size={16} /> },
+        { to: "/packages", label: t("nav.packages"), icon: <ShieldCheck size={16} /> },
+        {
+          to: "/triage",
+          label: "AI Triage",
+          icon: <Sparkles size={16} color="#059669" />,
+          badge: "Smart",
+        },
+      ];
+      if (isAuthenticated) {
+        patientItems.push(
+          {
+            to: "/portal/appointments",
+            label: t("nav.myAppointments"),
+            icon: <Calendar size={16} />,
+          },
+          { to: "/portal/queue", label: t("nav.liveQueue"), icon: <Clock size={16} /> },
+          { to: "/portal/timeline", label: t("nav.timeline"), icon: <FileText size={16} /> }
+        );
+      }
+      return patientItems;
+    }
+
+    if (user?.role === "DOCTOR") {
+      return [
+        {
+          to: "/portal/doctor",
+          label: "Doctor OPD",
+          icon: <Stethoscope size={16} />,
+          isStaff: true,
+        },
+        { to: "/portal/queue", label: t("nav.liveQueue"), icon: <Clock size={16} /> },
+        { to: "/doctors", label: t("nav.doctors"), icon: <Stethoscope size={16} /> },
+      ];
+    }
+
+    if (user?.role === "RECEPTIONIST") {
+      return [
+        { to: "/portal/reception", label: "Reception", icon: <Users size={16} />, isStaff: true },
+        { to: "/portal/queue", label: t("nav.liveQueue"), icon: <Clock size={16} /> },
+        { to: "/doctors", label: t("nav.doctors"), icon: <Stethoscope size={16} /> },
+      ];
+    }
+
+    // ADMIN
+    return [
+      { to: "/portal/admin", label: "Admin", icon: <ShieldAlert size={16} />, isStaff: true },
+      { to: "/portal/doctor", label: "Doctor OPD", icon: <Stethoscope size={16} />, isStaff: true },
+      { to: "/portal/reception", label: "Reception", icon: <Users size={16} />, isStaff: true },
+      { to: "/portal/queue", label: t("nav.liveQueue"), icon: <Clock size={16} /> },
+      { to: "/doctors", label: t("nav.doctors"), icon: <Stethoscope size={16} /> },
+    ];
+  };
+
+  const navItems = getNavItems();
+
   const navLinkStyle = (active: boolean, isStaff = false): React.CSSProperties => ({
     display: "inline-flex",
     alignItems: "center",
@@ -208,75 +284,36 @@ export const Navbar: React.FC = () => {
               alignItems: "center",
               gap: "0.25rem",
               flex: 1,
+              minWidth: 0,
               justifyContent: "center",
             }}
             className="desktop-nav"
           >
-            <Link to="/doctors" style={navLinkStyle(isActive("/doctors"))}>
-              <Stethoscope size={16} style={{ flexShrink: 0 }} />
-              <span>{t("nav.doctors")}</span>
-            </Link>
-            <Link to="/packages" style={navLinkStyle(isActive("/packages"))}>
-              <ShieldCheck size={16} style={{ flexShrink: 0 }} />
-              <span>{t("nav.packages")}</span>
-            </Link>
-            <Link to="/triage" style={navLinkStyle(isActive("/triage"))}>
-              <Sparkles size={16} color="#059669" style={{ flexShrink: 0 }} />
-              <span>AI Triage</span>
-              <span
-                style={{
-                  fontSize: "0.625rem",
-                  fontWeight: 800,
-                  padding: "0.1rem 0.35rem",
-                  borderRadius: "999px",
-                  background: "rgba(5, 150, 105, 0.15)",
-                  color: "#059669",
-                  textTransform: "uppercase",
-                }}
+            {navItems.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                style={navLinkStyle(isActive(item.to), item.isStaff)}
               >
-                Smart
-              </span>
-            </Link>
-            {isAuthenticated && (
-              <>
-                <Link
-                  to="/portal/appointments"
-                  style={navLinkStyle(isActive("/portal/appointments"))}
-                >
-                  <Calendar size={16} style={{ flexShrink: 0 }} />
-                  <span>{t("nav.myAppointments")}</span>
-                </Link>
-                <Link to="/portal/queue" style={navLinkStyle(isActive("/portal/queue"))}>
-                  <Clock size={16} style={{ flexShrink: 0 }} />
-                  <span>{t("nav.liveQueue")}</span>
-                </Link>
-                <Link to="/portal/timeline" style={navLinkStyle(isActive("/portal/timeline"))}>
-                  <FileText size={16} style={{ flexShrink: 0 }} />
-                  <span>{t("nav.timeline")}</span>
-                </Link>
-                {(user?.role === "DOCTOR" || user?.role === "ADMIN") && (
-                  <Link to="/portal/doctor" style={navLinkStyle(isActive("/portal/doctor"), true)}>
-                    <Stethoscope size={16} style={{ flexShrink: 0 }} />
-                    <span>Doctor OPD</span>
-                  </Link>
-                )}
-                {(user?.role === "RECEPTIONIST" || user?.role === "ADMIN") && (
-                  <Link
-                    to="/portal/reception"
-                    style={navLinkStyle(isActive("/portal/reception"), true)}
+                <span style={{ display: "inline-flex", flexShrink: 0 }}>{item.icon}</span>
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span
+                    style={{
+                      fontSize: "0.625rem",
+                      fontWeight: 800,
+                      padding: "0.1rem 0.35rem",
+                      borderRadius: "999px",
+                      background: "rgba(5, 150, 105, 0.15)",
+                      color: "#059669",
+                      textTransform: "uppercase",
+                    }}
                   >
-                    <Users size={16} style={{ flexShrink: 0 }} />
-                    <span>Reception</span>
-                  </Link>
+                    {item.badge}
+                  </span>
                 )}
-                {user?.role === "ADMIN" && (
-                  <Link to="/portal/admin" style={navLinkStyle(isActive("/portal/admin"), true)}>
-                    <ShieldAlert size={16} style={{ flexShrink: 0 }} />
-                    <span>Admin</span>
-                  </Link>
-                )}
-              </>
-            )}
+              </Link>
+            ))}
           </nav>
 
           {/* Desktop Right Auth Actions */}
@@ -302,7 +339,7 @@ export const Navbar: React.FC = () => {
                   }}
                 >
                   <UserIcon size={15} style={{ color: "var(--primary-600)", flexShrink: 0 }} />
-                  <span>{user?.fullName?.split(" ")[0] || "Profile"}</span>
+                  <span>{getShortDisplayName(user?.fullName)}</span>
                 </Link>
                 <button
                   onClick={handleLogout}
@@ -359,85 +396,26 @@ export const Navbar: React.FC = () => {
               marginTop: "0.75rem",
             }}
           >
-            <Link
-              to="/doctors"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
-            >
-              {t("nav.doctors")}
-            </Link>
-            <Link
-              to="/packages"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
-            >
-              {t("nav.packages")}
-            </Link>
-            <Link
-              to="/triage"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{
-                padding: "0.5rem 0",
-                fontWeight: 600,
-                color: "#059669",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-              }}
-            >
-              <Sparkles size={18} />
-              <span>AI Symptom Triage</span>
-            </Link>
+            {navItems.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  padding: "0.5rem 0",
+                  fontWeight: item.isStaff ? 700 : 600,
+                  color: item.isStaff ? "var(--primary-600)" : "var(--text-main)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </Link>
+            ))}
             {isAuthenticated ? (
               <>
-                <Link
-                  to="/portal/appointments"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
-                >
-                  {t("nav.myAppointments")}
-                </Link>
-                <Link
-                  to="/portal/queue"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
-                >
-                  {t("nav.liveQueue")}
-                </Link>
-                <Link
-                  to="/portal/timeline"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ padding: "0.5rem 0", fontWeight: 600, color: "var(--text-main)" }}
-                >
-                  {t("nav.timeline")}
-                </Link>
-                {(user?.role === "DOCTOR" || user?.role === "ADMIN") && (
-                  <Link
-                    to="/portal/doctor"
-                    onClick={() => setMobileMenuOpen(false)}
-                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
-                  >
-                    Doctor OPD Workspace
-                  </Link>
-                )}
-                {(user?.role === "RECEPTIONIST" || user?.role === "ADMIN") && (
-                  <Link
-                    to="/portal/reception"
-                    onClick={() => setMobileMenuOpen(false)}
-                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
-                  >
-                    Reception Desk
-                  </Link>
-                )}
-                {user?.role === "ADMIN" && (
-                  <Link
-                    to="/portal/admin"
-                    onClick={() => setMobileMenuOpen(false)}
-                    style={{ padding: "0.5rem 0", fontWeight: 700, color: "var(--primary-600)" }}
-                  >
-                    Admin Portal
-                  </Link>
-                )}
                 <Link
                   to="/portal/profile"
                   onClick={() => setMobileMenuOpen(false)}
